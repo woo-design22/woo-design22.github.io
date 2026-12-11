@@ -574,16 +574,15 @@
       leg.why = info.why || '';
       standing += r.standingMinutes;
     }
-    /* ★ 기다림도 서 있는 것이다 (D-74, 사용자 지시) ★
-       정류장·승강장에서 기다리는 시간은 기본적으로 「서는 시간」에 든다 — 벤치가 있을지는
-       복불복이니 없다고 가정하는 쪽이 정직하다. 앉아서 기다린다고 가정하고 싶으면
-       ctx.waitAsStanding=false (화면의 전환 단추). 차 안에서 서는 몫은 따로 남겨 둔다 —
+    /* ★ 기다림은 기본적으로 앉아서 보낸다고 가정한다 ★
+       정류장·승강장에서 기다리는 시간은 기본적으로 앉는 시간에 든다.
+       별도로 서서 기다리는 계산이 필요하면 ctx.waitAsStanding=true 를 지정한다. 차 안에서 서는 몫은 따로 남겨 둔다 —
        「타는 시간의 N%」(D-71)와 「언제쯤 앉나」는 차 안 이야기라 그 값으로 계산해야 한다. */
     var waitSum = 0;
     for (i = 0; i < legs.length; i++) waitSum += legs[i].waitMinutes || 0;
     journey.waitMinutes = waitSum;
     journey.vehicleStandingMinutes = standing;
-    journey.standingMinutes = standing + (ctx.waitAsStanding === false ? 0 : waitSum);
+    journey.standingMinutes = standing + (ctx.waitAsStanding === true ? waitSum : 0);
     journey.knownLegs = known;
     journey.rideMinutes = total;
 
@@ -815,7 +814,7 @@
     out.waitMinutes = waitSum2;
     out.vehicleStandingMinutes = vehSum;
     // standingMinutes 는 부르는 쪽(rank 전)에서 이미 부분별로 합쳐져 있다 — 기다림 규칙만 다시 맞춘다
-    out.standingMinutes = vehSum + (opt && opt.waitAsStanding === false ? 0 : waitSum2);
+    out.standingMinutes = vehSum + (opt && opt.waitAsStanding === true ? waitSum2 : 0);
     out.pSeatedTime = rideSum > 0 ? 1 - vehSum / rideSum : 1;
     var rs = Math.round(rideSum), vs = Math.round(vehSum);
     out.pSeatedShown = rs > 0 ? Math.max(0, rs - vs) / rs : 1;

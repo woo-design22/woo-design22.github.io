@@ -97,7 +97,7 @@ t('월곡 → 을지로4가, 평일 08:00 — 경로가 나오고 되돌아가�
 });
 
 t('경로 정렬 1순위는 못 앉는 시간(서는+걷는)이다 — 소요시간이 아니다 (D-77)', () => {
-  const got = plan('월곡', '을지로4가', 8 * 60, 'weekday');
+  const got = plan('월곡', '을지로4가', 8 * 60, 'weekday').filter(j => !j.appended);
   const noSit = j => j.standingMinutes + j.walkMinutes;
   for (let i = 1; i < got.length; i++) {
     assert.ok(noSit(got[i]) >= noSit(got[i - 1]) - 1e-9,
@@ -546,7 +546,7 @@ t('카드의 퍼센트와 「서서 N분」이 한 잣대다 — (1−비율)×�
   }
 });
 
-t('기다림은 기본으로 서는 시간에 든다 — 앉아 기다림 가정이면 빠진다 (D-74)', () => {
+t('기다림은 기본으로 앉는 시간에 들며 서서 기다림도 계산할 수 있다', () => {
   const A = pick('월곡동두산아파트'), B = pick('퇴계로5가.중구청');
   const found = R.search({ graph, index,
     fromNodes: R.nearbyMixed(graph.nodes, A.lat, A.lon, 900, 12),
@@ -557,13 +557,15 @@ t('기다림은 기본으로 서는 시간에 든다 — 앉아 기다림 가정
                 minutes: 8 * 60, dayType: 'weekday', alpha: M.ALPHA_DEFAULT, waitAsStanding: flag };
     c.loadFor = L.makeLoadFor(c); return c;
   };
-  const a = JSON.parse(JSON.stringify(found)), b = JSON.parse(JSON.stringify(found));
+  const a = JSON.parse(JSON.stringify(found)), b = JSON.parse(JSON.stringify(found)), defaults = JSON.parse(JSON.stringify(found));
   L.clearCache(); a.forEach(j => R.evaluate(j, mk(true)));
   L.clearCache(); b.forEach(j => R.evaluate(j, mk(false)));
+  L.clearCache(); defaults.forEach(j => R.evaluate(j, mk(undefined)));
   let checked = 0;
   for (let i = 0; i < a.length; i++) {
     if (a[i].walkOnly || !(a[i].waitMinutes > 0.5)) continue;
     checked++;
+    assert.ok(Math.abs(defaults[i].standingMinutes - b[i].standingMinutes) < 0.01, '기본 계산에 기다림이 포함됐다');
     assert.ok(Math.abs((a[i].standingMinutes - b[i].standingMinutes) - a[i].waitMinutes) < 0.01,
       '서는 시간의 차가 기다림과 다르다');
     assert.ok(Math.abs(a[i].vehicleStandingMinutes - b[i].vehicleStandingMinutes) < 0.01,

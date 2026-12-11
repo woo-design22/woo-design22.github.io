@@ -776,10 +776,8 @@
     if (S.list && S.step >= 3) renderList(S.lastMs || 0);
   });
 
-  /* ── 기다림을 서기로 볼 것인가 (D-74) ─────────────────────────────────
-     기본은 「기다림 = 서 있음」. 벤치가 있는 정류장이면 사용자가 그 자리에서
-     「앉아서 기다림」으로 바꿀 수 있다 — 바꾸면 정렬까지 다시 한다(잣대가 바뀌므로). */
-  S.waitSit = store.get('seat_waitsit') === '1';   // 기본: 기다림 = 서 있음
+  // 기다리는 시간은 앉아 있다고 가정한다. 이전 설정도 이 기준으로 통일한다.
+  S.waitSit = true;
 
   /* ── 머리기사 네 지표 (D-75) ──────────────────────────────────────────
      서는 시간(항상) · 걷는 시간 · 못 앉는 시간(=서는+걷는) · 이동 시간(=전체).
@@ -821,38 +819,9 @@
   $('showNosit').addEventListener('click', bindChip('showNosit', 'nosit'));
   $('showTotal').addEventListener('click', bindChip('showTotal', 'total'));
 
-  function waitBtn(id){
-    var sit = S.waitSit;
-    return '<button class="ghost" id="'+id+'" style="font-size:.85em; padding:5px 10px" '
-      + 'title="기다리는 시간을 서기로 칠지 고릅니다">기다릴 때: '+(sit?'앉아 있음':'서 있음')+' ⇄</button>';
-  }
-  function toggleWaitSit(){
-    S.waitSit = !S.waitSit;
-    store.set('seat_waitsit', S.waitSit ? '1' : '0');
-    var picked = S.picked ? S.picked.legs.map(function(l){ return l.routeName+'@'+l.fromPos; }).join('|') : null;
-    findRoutes(function(){
-      if (picked && S.list) {
-        var again = S.list.find(function(j){
-          return !j.walkOnly && j.legs.map(function(l){ return l.routeName+'@'+l.fromPos; }).join('|') === picked;
-        });
-        if (again && S.step === 4) { S.picked = again; renderDetail(); }
-      }
-    });
-  }
-  document.addEventListener('click', function(e){
-    if (e.target && (e.target.id === 'waitSit1' || e.target.id === 'waitSit2')) toggleWaitSit();
-  });
-
   function standSuffix(j){
-    var wk = Math.round(j.walkMinutes), st = Math.round(j.standingMinutes);
-    var head;
-    if (S.waitSit)
-      head = j.waitMinutes >= 0.5 ? '기다림 ' + Math.round(j.waitMinutes) + '분은 앉는다고 봄 · ' : '';
-    else
-      head = j.waitMinutes >= 0.5
-        ? '차 안 ' + Math.round(j.vehicleStandingMinutes) + '분 + 기다림 ' + Math.round(j.waitMinutes) + '분 · '
-        : '';
-    return head ? '(' + head.replace(/ · $/, '') + ')' : '';
+    if (j.walkOnly) return '';
+    return '기다리는 ' + Math.round(j.waitMinutes || 0) + '분은 앉아서 기다린다고 가정해 앉는 시간에 포함했습니다.';
   }
 
   // ── 시각·요일·걸음속도 ──────────────────────────────────────────────────
@@ -1386,7 +1355,7 @@
     $('listNote').innerHTML = (allDead
         ? '<b>이 시각에 다니는 차를 못 찾았습니다.</b> 아래 경로는 다니는 시간이 아니라 <b>참고용</b>입니다. '
         : '<b>서는 시간이 짧은 순</b>으로 놓았습니다. 빠른 순이 아닙니다. ')
-      + waitBtn('waitSit1')
+      + '기다리는 시간은 앉아 있다고 가정해 계산했습니다.'
       + ((S.viaNames && S.viaNames.length) ? ' <b>'+esc(S.viaNames.join(' · '))+'</b> 들렀다 갑니다.' : '');
     renderTypeTabs();
     var box=$('results'); box.innerHTML='';
@@ -1453,7 +1422,7 @@
   function renderDetail(){
     var j=S.picked, d=$('detail');
     var html = metricsLine(j)
-      + '<div class="muted small" style="margin:2px 0 4px">'+standSuffix(j)+' '+waitBtn('waitSit2')+'</div>';
+      + '<div class="muted small" style="margin:2px 0 4px">'+standSuffix(j)+'</div>';
 
     if(j.walkOnly){
       html += '<div class="muted small" style="margin-bottom:14px">전체 '+Math.round(j.totalMinutes)+'분</div>'

@@ -1,7 +1,7 @@
 'use strict'
 // Paired mobile edges represent the loose plane next to the appendiceal base.
 // Their distal boundary follows the same posed vertices as the pedicle.
-const filmTissue=tissueMat(0,[1.006,.991,.862],.91,emptyMap)
+const filmTissue=tissueMat(8,[1.006,.991,.862],.91,emptyMap)
 filmTissue.transparent=true;filmTissue.depthWrite=false;filmTissue.forceSinglePass=true
 filmTissue.uniforms.opacity.value=.884
 const areolar=group(body)
@@ -11,11 +11,11 @@ const leaves=[-1,1].map(sign=>{
  q.userData.sign=sign;q.userData.fast=true
  return q
 })
-const pleat=new Float32Array(39*20),wav=new Float32Array(39*20)
-for(let i=0;i<=38;i++)for(let j=0;j<=19;j++){
- let k=i*20+j
- pleat[k]=noise(8.6*i/38,2.23*j/19)
- wav[k]=noise(2.88*i/38,1.76*j/19)
+const pleat=new Float32Array(39*39),wav=new Float32Array(39*39)
+for(let i=0;i<=38;i++)for(let j=0;j<=38;j++){
+ let k=i*39+j
+ pleat[k]=noise(8.6*i/38,2.23*j/38)
+ wav[k]=noise(2.88*i/38,1.76*j/38)
 }
 function anteriorWall(){
  if(!primarySheet||divided){areolar.visible=false;return}
@@ -36,14 +36,15 @@ function anteriorWall(){
         const mid=.484+.047*sin(6.45*s)+.026*sin(12.95*s)
         const shift=(sign<0?-mid:1.-mid)
         const h=mid+shift*(u+(1-u)*t*edge*.867)
-        let bulge=sin(PI*h),ripple=pleat[k],f=wav[k]
+        let kn=i*39+19+sign*j
+        let bulge=sin(PI*h),ripple=pleat[kn],f=wav[kn]
         let x=mix(origin.x,tip.x,h)-.064*bulge*sin(4.02*s)-sin(t*PI)*.033*edge
         let y=mix(origin.y,tip.y,h)+bulge*(.064*f+.023*ripple)-.051*t*edge*(1-u)
         let height=mix(origin.z,tip.z,h)+bulge*(.121+.074*f+.037*ripple)
         height+=edge*(1-u)*(.077*t+.065*sin(t*PI))
         height-=.125*S(.59,1,s)+.168*(1-S(.05,.269,s))+.026
         surface.position.setXYZ(k,x,y,height)
-        surface.uv.setXY(k,.434+.052*h+.018*f,.341+s*.206)
+        surface.uv.setXY(k,.434+.20*h+.018*f,.341+s*.247)
         surface.tissue.setXYZ(k,s,h,.808+.094*f+.043*ripple+.026*t)
         surface.param.setXY(k,s,h)
      }

@@ -8,6 +8,7 @@ function mode(v){
  document.body.classList.toggle('looking',look)
  Array.from($('controls').children).slice(0,2).forEach((b,i)=>b.classList.toggle('on',i===+v))
  if(look)$('tag').textContent='시야 회전　·　화면을 드래그하세요'
+ else if(step===7&&independent)surveyPanel()
  else if(revision)$('tag').textContent=freeMotion?'충수 또는 간막 위에서 드래그':'관찰할 조직을 짚으세요'
  else rotate(0)
 }
@@ -89,6 +90,7 @@ function selectResult(a){
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onwheel=e=>{
+ if(freeMotion&&pivot&&!look&&!e.shiftKey){e.preventDefault();portMove(-clamp(e.deltaY,-144,144)*.00153);return}
  if(drag?.bench){
     e.preventDefault()
     drag.depth=clamp(drag.depth-e.deltaY*.0026,-.38,.789)
@@ -105,6 +107,10 @@ canvas.onpointerdown=e=>{
    drag={id:e.pointerId,orbit:true,pan:e.shiftKey,x:e.clientX,y:e.clientY}
    return
  }
+ if(freeMotion&&pivot){
+   drag={id:e.pointerId,pivot:true,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY}
+   return
+ }
  if(e.pointerType==='touch'&&!freeMotion&&!tool){
     pendingTap={id:e.pointerId,x:e.clientX,y:e.clientY}
     return
@@ -115,6 +121,7 @@ function engageSurface(e){
  const a=contact(e)
  if(freeMotion){startBench(e,a);return}
  if(revision){if(a)describe(a);return}
+ if(independent&&step===7){surveyPick(a);return}
  if(!(step in needed))return
  if(activity)activity.touched++
  const reason=placement(a)
@@ -131,6 +138,11 @@ function moveAction(e){
    yaw=clamp(yaw-(e.clientX-drag.x)*.0046,-.66,.66)
    pitch=clamp(pitch+(e.clientY-drag.y)*.0046,-.53,.54)
    drag.x=e.clientX;drag.y=e.clientY;return
+ }
+ if(drag.pivot){
+   portMotion(e.clientX-drag.lastX,e.clientY-drag.lastY)
+   drag.lastX=e.clientX;drag.lastY=e.clientY
+   return
  }
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  const r=canvas.getBoundingClientRect()
@@ -179,7 +191,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerleave=()=>{if(!drag){requestHover=null;hideAim()}}
 function updateHold(t){
- if(!drag||drag.retract||drag.retrieve||drag.orbit||drag.bench||drag.spread)return
+ if(!drag||drag.pivot||drag.retract||drag.retrieve||drag.orbit||drag.bench||drag.spread)return
  drag.p=sat((t-drag.start)/drag.hold)
  progress(drag.p)
  if(activePose)activePose.pressure=drag.p
@@ -227,6 +239,7 @@ canvas.onpointerup=e=>{
    return
  }
  if(!drag||drag.id!==e.pointerId)return
+ if(drag.pivot){moveAction(e);drag=null;return}
  if(drag.orbit){resetGrip();return}
  if(drag.bench){dropBench();return}
  moveAction(e)
@@ -243,8 +256,9 @@ window.addEventListener('keydown',e=>{
  if(!inside||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();spaceDown=true}
  if(e.key==='Escape'){if(wideView)focusView(false);else if(lockedJaw)reopen();else cancel();return}
- if(drag||e.repeat)return
  const k=e.key.toLowerCase()
+ if(portKey(k,e.repeat)){e.preventDefault();return}
+ if(drag||e.repeat)return
  if(k==='f')focusView()
  if(k==='r')homeCamera()
  if(k==='h')showHint()

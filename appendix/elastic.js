@@ -8,6 +8,15 @@ const elasticStep=1/120
 let model=null, freeMotion=false, localGrip=null
 const movingLoops=[]
 const labPull=V()
+// Bounded relative response for crossed fibres on the tubular cage.
+// Deptula et al. (2024) motivate trend directions only. These quantities
+// are neither tissue moduli nor measurements from the two fictional cases.
+function wallResponse(zone,compression,shear){
+ const z=sat(zone),c=clamp(compression,0,.41),s=clamp(abs(shear),0,.55)
+ const stiffening=1.+(1.96+.97*z)*c+(3.31+1.24*z)*c*c
+ const sliding=1.+(.33+.78*z)*s/(.139+s)/(1.+4.75*c)
+ return stiffening/((1.+.39*z)*sliding)
+}
 function softModel(){
  if(!primarySheet||divided||!appendix)return null
  const membr=mainRig.find(q=>q.mesh===primarySheet)
@@ -73,6 +82,26 @@ function softModel(){
     let [i,j,k,t]=bonds[n];I[n]=i;J[n]=j;K[n]=k;type[n]=t
     if(t===0){near[i]++;near[j]++}
  }
+ const axis=V(),mid=V()
+ const crossed=new Int16Array(nb).fill(-1),span=new Int16Array(nb).fill(-1)
+ const zone=new Float64Array(nb),wallLoss=new Float64Array(L),links=new Map()
+ for(let e=0;e<nb;e++)links.set(I[e]*L+J[e],e)
+ for(let i=F;i<L;i++){
+    let u=nodes[i][0]
+    // The distal wall differs between the two synthetic models.
+    wallLoss[i]=S(.183,.618,u)*(.45+variant*.27)+variant*.272*bell((u-.794)/.112)
+ }
+ for(let e=0;e<nb;e++){
+    const a=I[e],b=J[e]
+    if(a<F||b<F)continue
+    zone[e]=.5*(wallLoss[a]+wallLoss[b])
+    if(type[e]!==1)continue
+    const i=floor((a-F)/D),q=(a-F)%D,h=(b-F)%D
+    crossed[e]=links.get(ring(i,h)*L+ring(i+1,q))??-1
+    const u=q%(D/2)
+    span[e]=links.get(ring(i,u)*L+ring(i,u+D/2))??-1
+ }
+ let maxCompression=0,maxShear=0,maxPinch=0
  const tetra=new Uint16Array(area),nv=tetra.length>>2,vt=new Float64Array(nv),mu=new Float64Array(nv)
  let active=false,energy=0,substeps=0,accum=0,hold=null
  let peak=0,releaseAge=0,volumeError=0,volumePeak=0,worstElement=-1,maxOffset=0
@@ -105,7 +134,7 @@ function softModel(){
     active=true;energy=1;pressure=0;releaseAge=0;peak=volumePeak=maxOffset=0;worstElement=-1
     for(let i=0;i<L;i++){
        const [u,v]=nodes[i]
-       let du=(u-s)*(sheet?2.72:5.72),dv=(v-t)*(sheet?2.62:2.28)
+       let du=(u-s)*(sheet?2.72:5.72),dv=sheet?(v-t)*2.62:min(abs(v-t),1.-abs(v-t))*2.28
        let k=sheet===(i<F)?bell(du/(sheet?.181:.291))*bell(dv/(sheet?.189:.334)):0
        weight[i]=k<.003?0:k
     }
@@ -135,7 +164,7 @@ function softModel(){
  }
  function solveVolume(fine=false,reverse=false){
     let maxV=0
-    const cVol=fine?.00000047:.000112
+    const cVol=fine?0:.000112
     for(let it=0;it<nv;it++){
       let l=reverse?nv-1-it:it,k=l*4
       let a=tetra[k],b=tetra[k+1],c=tetra[k+2],d=tetra[k+3]
@@ -183,19 +212,37 @@ function softModel(){
       pressure=max(0,pressure-h*6.8)
       releaseAge+=h
    }
+   // An opposing pair of jaws narrows the attachment strip even at
+   // zero handle travel. Use current material coordinates, not screen axes.
+   if(hold){
+      const g=hold.grab
+      mid.set(0,0,0)
+      for(let i=0;i<4;i++){
+         let k=g[i]*3,f=g[i+4]
+         mid.x+=ref[k]*f;mid.y+=ref[k+1]*f;mid.z+=ref[k+2]*f
+      }
+      axis.set(0,1,0)
+      if(typeof left!=='undefined'&&left.visible)axis.applyQuaternion(left.quaternion)
+   }
    // Damped momentum, elastic foundation, and a delayed component for creep.
    for(let i=0;i<L;i++){
       const k=i*3
       const anchor=w[i]?(i<F?.017:.022):1
       const kHand=pressure*weight[i]
-      const damp=i<F?.857:.878
+      const damp=i<F?.857:.878-.043*wallLoss[i]
+      let close=0
+      if(kHand>0&&hold){
+        const proj=(ref[k]-mid.x)*axis.x+(ref[k+1]-mid.y)*axis.y+(ref[k+2]-mid.z)*axis.z
+        close=-pressure*clamp(proj,-.137,.137)*(i<F?.312:.366)
+        maxPinch=max(maxPinch,abs(close)*kHand)
+      }
       for(let d=0;d<3;d++){
          let a=k+d,disp=p[a]-ref[a]
          base[a]+=h*(hold?1.8:4.8)*(disp+ref[a]-base[a])
          const memory=(base[a]-ref[a])*.29
          let val=p[a]+h*v[a]*damp-anchor*(disp-memory)
          if(kHand>0&&w[i]){
-            let goal=ref[a]+(d===0?targetX:d===1?targetY:targetZ)
+            let goal=ref[a]+(d===0?targetX+close*axis.x:d===1?targetY+close*axis.y:targetZ+close*axis.z)
             val+=(goal-val)*min(.93,kHand*.92)
          }
          p[a]=w[i]?val:ref[a]
@@ -209,7 +256,20 @@ function softModel(){
      let relative=sqrt(u*u+b*b+c*c)/max(.0001,len)-1
      // Fibres offer less resistance to buckling than to stretch.
      strain[e]+=clamp(relative-strain[e],-.25,.25)*.179
+     }
+   // Resolve the two cross-fibre lengths together. The difference between
+   // their fractional extensions is a shear proxy. Changes of the cage's
+   // opposite-pair span approximate local compression. The mesentery keeps
+   // its own anisotropic model and does not use wall data.
+   for(let e=0;e<nb;e++){
      let response=type[e]===3?.77:1.32-.37*S(-.11,.05,strain[e])-.819*S(.025,.245,strain[e])
+     const other=crossed[e]
+     if(other>=0){
+       let comp=span[e]>=0?max(0.,-strain[span[e]]):0.
+       let shear=abs(strain[e]-strain[other])
+       maxCompression=max(maxCompression,comp);maxShear=max(maxShear,shear)
+       response=(1.04-.221*S(.05,.36,strain[e]))/wallResponse(zone[e],comp,shear)
+     }else if(zone[e]&&type[e]!==3)response*=1.+.201*zone[e]
      const compliance=K[e]*response*.000059
      alpha[e]=compliance/(h*h);lambda[e]=0
    }
@@ -248,9 +308,9 @@ function softModel(){
    if(dragLoss<1)for(let i=0;i<p.length;i++)p[i]=ref[i]+(p[i]-ref[i])*dragLoss
    // Finish volume projection after the attachment update. Alternating sweeps
    // avoid propagating residuals exclusively toward the free end.
-   for(let it=0;it<14;it++){
+   for(let it=0;it<28;it++){
        solveVolume(true,!(it%2))
-       if(volumeError<.0014)break
+       if(volumeError<.001)break
    }
    for(let i=0;i<p.length;i++){
      let dq=clamp((p[i]-old[i])/h,-9.,9.)*dragLoss
@@ -329,7 +389,7 @@ function softModel(){
       restShift=max(restShift,d)
       total+=d
     }
-    return {pinned,finite,restShift,offAxis,total,volumeError,volumePeak,worstElement,energy,tension,peak,substeps,active,nodes:L,edges:nb,tetrahedra:nv}
+    return {pinned,finite,maxPinch,maxShear,maxCompression,restShift,offAxis,total,volumeError,volumePeak,worstElement,energy,tension,peak,substeps,active,nodes:L,edges:nb,tetrahedra:nv}
  }
  return {graspAt,release,frame,deform,probeMetrics,get active(){return active},get held(){return hold},
    get pressure(){return pressure},get tension(){return tension},get peak(){return peak}}

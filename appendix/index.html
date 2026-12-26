@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-build" content="lap-2.0.0">
+<meta name="game-build" content="lap-2.1.0">
 <meta name="theme-color" content="#080f15">
 <meta name="description" content="두 가상 증례의 기록을 읽고 실시간 3D 복강경 시야에서 기구를 움직여 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
 <title>응급수술실 | 복강경 충수절제술</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="suite.webp">
 
-<link rel="stylesheet" href="screen.css?v=2.0.0">
+<link rel="stylesheet" href="screen.css?v=2.1.0">
 </head>
 <body class="intro">
 <svg id="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -63,6 +63,7 @@
    <button id="releaseJaw" onclick="reopen()">다시 열기</button>
    <button id="fireJaw" onclick="fire()">봉합·절단</button>
  </div>
+ <div id="portBar" hidden></div>
  <div id="controls"></div>
  <nav aria-label="환자 감시 장치" id="monitor">
    <div class="track heart"><canvas id="ecg" width="364" height="86"></canvas><div><small>HR <em>bpm</em></small><strong id="hr">96</strong></div></div>
@@ -101,14 +102,16 @@
   <dt>시야 이동</dt><dd>오른쪽 버튼으로 드래그하면 회전합니다. Shift를 누른 채 드래그하면 중심이 옮겨집니다. 마우스 휠이나 두 손가락으로 확대하세요. 터치로 회전할 때는 ‘시야’를 먼저 누릅니다. 시야 오른쪽 위의 확대 아이콘이나 F로 넓게 볼 수 있습니다.</dd>
   <dt>기구 선택</dt><dd>기구 그림이나 숫자 1~7을 누릅니다. 왼쪽 버튼이나 터치로 잡고, 아래로 견인하거나 위로 회수합니다.</dd>
   <dt>봉합기</dt><dd>회전 버튼 또는 Q와 E로 각도를 바꿉니다. 위치를 맞춰 길게 누르면 조직을 문 채 멈춥니다. 화면을 드래그해 양끝을 확인한 뒤 ‘다시 열기’나 ‘봉합·절단’을 누르세요.</dd>
+  <dt>직접 판단</dt><dd>절제 전 수술 소견을 기록할 때 충수 끝 쪽의 벽과 그 아래 공간을 따로 짚습니다. 두 곳을 확인하면 선택지가 열립니다.</dd>
+  <dt>포트 조작</dt><dd>첫 화면에서 ‘조직 반응 실험’과 ‘포트 조작’을 누릅니다. 손잡이를 움직이면 집게 끝이 반대 방향으로 움직입니다. 휠이나 W·S로 전진과 후진, Q·E로 회전, G로 잡기와 놓기를 조절합니다. 터치에서는 시야 아래 버튼을 쓰세요.</dd>
   <dt>막힐 때</dt><dd>‘단서’를 누르면 설명과 함께 목표 지점이 표시됩니다. ‘정면’ 또는 R로 시야를 초기화합니다.</dd>
  </dl>
- <p>위치와 장력을 단순화했고 기구 깊이는 자동으로 맞춥니다. 마취와 진입, 조직 박리, 지혈과 회복의 일부는 생략했습니다. 화면 수치와 판정은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
+ <p>위치와 장력을 단순화했고 증례 진행 중에는 기구 깊이를 자동으로 맞춥니다. 마취와 진입, 조직 박리, 지혈과 회복의 일부는 생략했습니다. 화면 수치와 판정은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
  <a href="evidence.html" target="_blank" rel="noopener">단계별 의학 근거와 한계 ↗</a>
  <div class="done"><button class="on" onclick="closeDialog('info')">돌아가기</button></div>
 </dialog>
-<script src="three.min.js?v=2.0.0"></script><script src="maps.js?v=2.0.0"></script><script src="optic.js?v=2.0.0"></script><script src="scene.js?v=2.0.0"></script>
-<script src="elastic.js?v=2.0.0"></script><script src="physiology.js?v=2.0.0"></script><script src="instruments.js?v=2.0.0"></script><script src="plane.js?v=2.0.0"></script><script src="kinematics.js?v=2.0.0"></script><script src="surgery-motion.js?v=2.0.0"></script><script src="theatre.js?v=2.0.0"></script>
-<script src="scope.js?v=2.0.0"></script><script src="tactile.js?v=2.0.0"></script><script src="practice.js?v=2.0.0"></script><script src="game.js?v=2.0.0"></script><script src="input.js?v=2.0.0"></script>
+<script src="three.min.js?v=2.1.0"></script><script src="maps.js?v=2.1.0"></script><script src="optic.js?v=2.1.0"></script><script src="scene.js?v=2.1.0"></script>
+<script src="elastic.js?v=2.1.0"></script><script src="physiology.js?v=2.1.0"></script><script src="instruments.js?v=2.1.0"></script><script src="plane.js?v=2.1.0"></script><script src="kinematics.js?v=2.1.0"></script><script src="surgery-motion.js?v=2.1.0"></script><script src="theatre.js?v=2.1.0"></script>
+<script src="scope.js?v=2.1.0"></script><script src="tactile.js?v=2.1.0"></script><script src="practice.js?v=2.1.0"></script><script src="game.js?v=2.1.0"></script><script src="input.js?v=2.1.0"></script>
 </body>
 </html>

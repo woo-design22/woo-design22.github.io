@@ -152,7 +152,7 @@ const organicFragment=commonLight+`
     vec2 slope=fold.rg*2.-1.+(grain.rg*2.-1.)*.52;
     vec3 albedo;
     float smoothness=coating,ao=feature.z;
-    float capillary=0.,vascular=0.;
+    float capillary=0.,vascular=0.,transmission=1.;
     vec2 q=uv+vec2(fold.b-.5,grain.b-.5)*.010;
     if(kind==1.||kind==4.||kind==6.){
       albedo=texture2D(uOmentum,q).rgb;
@@ -197,6 +197,22 @@ const organicFragment=commonLight+`
       albedo=mix(rootCol,albedo,smoothstep(.047,.157,st.x));
       capillary=max(0.,base.r-base.g-.31);
       smoothness*=.9;
+    }else if(kind==8.){
+      // Wavy fascial strands follow the separating leaves in parameter space.
+      vec2 lo=texture2D(uRelief,st*.61+vec2(.212,.701)).rb-.5;
+      vec2 te=vec2(st.x*.73+lo.y*.052,st.y*.123+.036*lo.x);
+      vec4 wisp=texture2D(uRelief,te*2.7);
+      float phase=st.x*96.+st.y*1.5+4.7*lo.y+2.3*lo.x+wisp.r*.65;
+      float fibre=pow(max(0.,sin(phase)),9.)*.6+.35*wisp.r;
+      float fine=pow(max(.0,cos(phase*1.514+st.y*12.+wisp.g*2.7)),12.);
+      float border=min(min(st.y,1.-st.y),min(st.x,1.-st.x));
+      transmission=(.23+.77*smoothstep(.018,.236,border))*(.62+.25*fibre+.21*fine+.092*wisp.b);
+      transmission=min(1.,transmission);
+      albedo=texture2D(uSerosa,q+vec2(.268,-.077)).rgb;
+      albedo=mix(albedo,vec3(1.,.88,.84),.203+fibre*.551+.21*fine);
+      albedo*=.857+.191*wisp.b;
+      slope=slope*.78+vec2(.021,wisp.r-.5)*.521;
+      smoothness=.92;
     }else if(kind==5.){
       albedo=texture2D(uSerosa,q).rgb*vec3(.9,.63,.65);
     }else if(kind==7.){
@@ -206,8 +222,8 @@ const organicFragment=commonLight+`
       vec3 vessels=texture2D(uFlow,st).rgb;
       capillary=max(0.,albedo.r-albedo.g-.269);
       albedo-=vec3(.13,.41,.34)*capillary;
-      albedo=mix(albedo,vec3(.55,.13,.12),vessels.r*.325);
-      albedo=mix(albedo,vec3(.35,.17,.255),vessels.b*.286);
+      albedo=mix(albedo,vec3(.55,.13,.12),vessels.r*.438);
+      albedo=mix(albedo,vec3(.35,.17,.255),vessels.b*.359);
       vascular=vessels.r+vessels.b;
       if(kind==3.){
         // Taeniae are part of the wall, not cords suspended on top.
@@ -229,7 +245,8 @@ const organicFragment=commonLight+`
     normal=normalize(normal-sign(det)*(dFdx(relief)*ax+dFdy(relief)*ay)*.34/max(1.e-7,abs(det)));
     float raw=dot(n,L);
     float nl=mix(raw,dot(normal,L),.29);
-    float visibility=shade(3.7);
+    float visibility=shade(kind==8.?8.2:3.7);
+    if(kind==8.)visibility=.37+.63*visibility;
     vec3 lit=mix(vec3(.196,.095,.069),vec3(1.),visibility);
     float r=length(d)/uDist;
     float distanceLight=1./(.052+r*r);
@@ -237,26 +254,41 @@ const organicFragment=commonLight+`
     vec3 diffuse=max(vec3(0.),(nl+vec3(.41,.165,.106))/vec3(1.41,1.165,1.106));
     float contour=pow(1.-front,2.8);
     vec3 scatter=vec3(.069,.025,.012)+vec3(.073,.018,.009)*contour;
-    vec3 color=pow(max(albedo,vec3(.0001)),vec3(2.2))*(diffuse*lit*distanceLight+scatter)*ao;
+    // Preserve neutral highlights while limiting the diffuse response.
+    // Figure 2b (Kolbinger et al. 2026) was a visual reference for scene
+    // averages. These coefficients are not calibrated tissue spectra.
+    float fatty=(kind==1.||kind==4.||kind==6.)?1.:0.;
+    vec3 fieldTint=mix(vec3(.715,.594,.956),vec3(.781,.721,1.174),fatty);
+    if(kind==8.)fieldTint=vec3(.897,.793,1.468);
+    if(kind==7.)fieldTint=vec3(.93,.872,.952);
+    float stain=(grain.b-.5)*.53+(fold.b-.5)*.88;
+    vec3 rawColor=pow(max(albedo,vec3(.0001)),vec3(2.2));
+    vec3 color=rawColor*(diffuse*lit*distanceLight+scatter)*ao*fieldTint;
+    color*=1.+vec3(.08,.197,.164)*stain;
     // A second glancing lobe and a narrow wet coat reproduce the endoscope light.
     vec3 H=normalize(L+V);
     float nh=sat(dot(normal,H)), fres=.035+.22*pow(1.-sat(dot(normal,V)),4.);
     float gloss=mix(208.,1274.,smoothness)*(.65+.55*grain.b);
     float spec=pow(nh,gloss)*gloss*.21+pow(nh,87.)*2.5;
     vec3 H2=normalize(H+vec3(.022,-.032,.0));
+    // A long tail from the film of fluid on the serosal surface.
+    float glossWidth=.067+.038*fold.b;
+    float w2=glossWidth*glossWidth;
+    float d2=1.+nh*nh*(w2-1.);
+    spec+=.218*w2/max(.000001,d2*d2);
     spec+=pow(sat(dot(H2,normal)),gloss*1.9)*88.;
-    float sheen=spec*fres*smoothness*visibility*max(.0,nl)*distanceLight*1.091;
+    float sheen=spec*fres*smoothness*visibility*max(.0,nl)*distanceLight*1.49;
     // Very fine, isolated highlights remain visible when the main light is oblique.
     vec3 microN=normalize(normal+tf*vec3((texture2D(uRelief,uv*6.45).rg-.5)*.38,0.));
     float pearly=pow(sat(dot(microN,H)),2120.);
-    sheen+=pearly*1.71*smoothness*distanceLight*visibility;
+    sheen+=pearly*2.29*smoothness*distanceLight*visibility;
     color+=vec3(1.,.972,.928)*sheen;
     color+=.018*contour*vec3(1.,.75,.55)*smoothness;
     float contact=1.-smoothstep(.063,.328,length(world-uContact.xyz));
     color=mix(color,color*vec3(1.142,1.393,1.517),contact*uContact.w);
     vec3 outColor=film(color*1.18);
     outColor=mix(outColor,vec3(.075,.967,.798),uDebug*smoothstep(.01,.57,loadLevel)*.87);
-    gl_FragColor=vec4(outColor,opacity);
+    gl_FragColor=vec4(outColor,opacity*transmission);
   }`
 function makeShader(fragment,uniforms={},opt={}){
  const m=new T.ShaderMaterial({uniforms:{...lens,...uniforms},vertexShader:surfaceVertex,fragmentShader:fragment,side:T.DoubleSide,...opt})
@@ -342,34 +374,80 @@ function transportLight(){
  screenUniforms.diffuseLight.value=1
 }
 
-const screenUniforms={transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
+// Half-size, interleaved sampling with a bilateral reconstruction. The
+// transparent fold receives its own lighting without imprinting hard steps
+// from the opaque anatomy behind it. No time-varying sampling pattern.
+const nearScene=new T.Scene
+const nearTarget=new T.WebGLRenderTarget(8,8,{
+   minFilter:T.NearestFilter,magFilter:T.NearestFilter,
+   depthBuffer:false,stencilBuffer:false,generateMipmaps:false})
+const nearMaterial=new T.ShaderMaterial({
+  uniforms:{rawDepth:uni(frameBuffer.depthTexture),ratio:uni(1),radius:uni(.052)},
+  depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`
+    varying vec2 v;
+    uniform sampler2D rawDepth;
+    uniform float ratio,radius;
+    float depthAt(vec2 p){return 17.6/(55.-texture2D(rawDepth,p).r*54.68);}
+    float horizon(float q){
+        return clamp(q,-.94,1.)*(1.-smoothstep(1.6,6.4,q));
+    }
+    void main(){
+       float z=depthAt(v),k=0.;
+       float xi=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+       vec2 dir=vec2(cos(xi*3.14159265),sin(xi*3.14159265));
+       for(int i=0;i<12;i++){
+          float r=(float(i)+.13+.87*xi)/12.;
+          r=.00267+radius*r*r;
+          vec2 dt=r*dir*vec2(1./ratio,1.);
+          float inv=1./(r*z);
+          float a=horizon((z-depthAt(v+dt))*inv);
+          float b=horizon((z-depthAt(v-dt))*inv);
+          k+=clamp((a+b)*.679-.093,0.,1.);
+          dir=mat2(.36236,.93204,-.93204,.36236)*dir;
+       }
+       float scaled=z*4.;
+       gl_FragColor=vec4(k/12.,floor(scaled)/255.,fract(scaled),1.);
+    }`
+})
+mesh(nearScene,new T.PlaneGeometry(2,2),nearMaterial)
+function indirectLight(){
+   let w=Math.ceil(canvas.width*.5),h=Math.ceil(canvas.height*.5)
+   if(nearTarget.width!==w||nearTarget.height!==h)nearTarget.setSize(w,h)
+   nearMaterial.uniforms.ratio.value=cam.aspect
+   nearMaterial.uniforms.radius.value=inside?.061:.019
+   renderer.setRenderTarget(nearTarget)
+   renderer.render(nearScene,screenCam)
+   screenUniforms.nearSize.value.set(w,h)
+}
+const screenUniforms={nearSize:uni(new T.Vector2()),nearImage:uni(nearTarget.texture),transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
   pixel:uni(new T.Vector2()),ratio:uni(1),focusZ:uni(10),lensMode:uni(1),clock:uni(0),quality:uni(1)}
 const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:false,depthTest:false,
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
  varying vec2 v;
- uniform sampler2D colorImage,depthImage,transport;
+ uniform sampler2D colorImage,depthImage,transport,nearImage;
+ uniform vec2 nearSize;
  uniform float diffuseLight;
  uniform vec2 pixel;
  uniform float ratio,focusZ,lensMode,clock,quality;
  float depthAt(vec2 p){return 17.6/(55.-texture2D(depthImage,p).r*54.68);}
  ${diffusionGLSL}
- // Reject long steps at silhouettes. Opposing samples suppress gradients on flat walls.
- float edge(float z,float neighbour,float scale){
-    float d=(z-neighbour)/scale;
-    return clamp(d,-.92,1.)*(1.-smoothstep(2.,8.,d));
- }
  float occlusion(vec2 p,float z){
-    float k=0.;
-    vec2 dir=vec2(1.,.05);
-    for(int i=0;i<7;i++){
-       float r=(float(i)+1.)/7.;r=.003+mix(.019,.053,lensMode)*r*r;
-       vec2 dt=r*dir*vec2(1./ratio,1.);
-       float a=edge(z,depthAt(p+dt),r*z),b=edge(z,depthAt(p-dt),r*z);
-       k+=clamp((a+b)*.69-.088,0.,1.);
-       dir=mat2(.36236,.93204,-.93204,.36236)*dir;
+    float k=0.,mass=.075;
+    vec2 a=p*nearSize;
+    vec2 center=floor(a)+.5;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+       vec2 q=center+vec2(float(i),float(j));
+       vec3 field=texture2D(nearImage,q/nearSize).rgb;
+       float dz=abs(z-.25*(255.*field.g+field.b));
+       vec2 d=(q-a);
+       float weight=max(.06,1.-.218*dot(d,d))*(1.-smoothstep(.035,.213,dz));
+       k+=field.r*weight;
+       mass+=weight;
     }
-    return k/7.;
+    return k/mass;
  }
  vec3 sampleLens(vec2 p,vec2 dt){
     vec3 c=texture2D(colorImage,p).rgb;
@@ -396,7 +474,7 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
     }
     c=mix(c,d,clamp(blur+.34,0.,1.));
     c+=scatterDiff;
-    c+=max(vec3(.0),glow-.724)*.177;
+    c+=max(vec3(.0),glow-.705)*.271;
     float ao=occlusion(pos,z)*mix(.49,1.,lensMode);
     c*=1.-vec3(.64,.79,.84)*ao;
     c.r=mix(c.r,texture2D(colorImage,pos+xy*pixel*.89).r,rim*.43);
@@ -494,6 +572,7 @@ function render(t){
    cam.layers.set(0);renderer.autoClear=true
  }
  transportLight()
+ indirectLight()
  renderer.setRenderTarget(null)
  renderer.render(outputScene,screenCam)
 }

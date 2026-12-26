@@ -553,16 +553,19 @@ const liquidMaterial=makeShader(commonLight+`
    vec3 n=normalView(),v=normalize(cameraPosition-world),l=normalize(uLamp-world);
    vec4 a=texture2D(uRelief,texCoord*1.9+vec2(.0041,-.0027)*uTime);
    vec4 b=texture2D(uRelief,texCoord*.68);
-   vec3 wave=normalize(n+vec3((a.xy-.5)*.058,0.));
+   vec3 wave=normalize(n+vec3((a.xy-.5)*.149+(b.xy-.5)*.036,0.));
    float vis=shade(2.4);
    vec3 base=mix(vec3(.529,.279,.138),vec3(.96,.774,.455),.41+.48*b.b);
    base=mix(base,vec3(.83,.762,.610),smoothstep(.44,.76,a.b)*.36);
-   float s=pow(max(dot(wave,normalize(l+v)),0.),492.);
+   float hv=clamp(dot(wave,normalize(l+v)),0.,1.);
+   float s=pow(hv,387.);
+   float gleam=pow(hv,61.)+.6*pow(clamp(dot(wave,normalize(l+v+vec3(-.21,.11,.0))),0.,1.),158.);
    float reflect=pow(1.-max(dot(wave,v),0.),2.51);
    float z=dot(uLamp-world,uLamp-world);
    vec3 c=pow(base,vec3(2.2))*(.27+vis*.74*uDist*uDist/z);
-   c+=(.21*reflect+.102*s+.47*pow(s,3.))*vec3(1.,.945,.889)+vec3(.218,.125,.064)*s;
-   gl_FragColor=vec4(film(c),amount);
+   c*=vec3(.82,.67,.971);
+   c+=vis*(.31*reflect+.130*gleam+.519*s+4.07*pow(s,3.))*vec3(1.,.965,.941);
+   gl_FragColor=vec4(film(c),amount*(.916-.288*smoothstep(.645,.841,texCoord.x)+.066*b.b));
  }`,{amount:uni(.914)},{transparent:true,depthWrite:false})
 liquidMaterial.forceSinglePass=true
 const airMaterial=hardwareAir()
@@ -572,7 +575,7 @@ function hardwareAir(){
    vec3 n=normalView(),v=normalize(cameraPosition-world),l=normalize(uLamp-world);
    float s=pow(max(0.,dot(n,normalize(l+v))),97.);
    float e=1.-max(0.,dot(v,n));
-   gl_FragColor=vec4(mix(vec3(.643,.431,.239),vec3(.99,.978,.907),s),.17+.41*e+.73*s);
+   gl_FragColor=vec4(mix(vec3(.464,.285,.178),vec3(1.,.992,.958),sqrt(s)),.09+.58*e+.85*sqrt(s));
  }`,{},{transparent:true,depthWrite:false})
 }
 function makeFluid(){

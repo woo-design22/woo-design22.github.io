@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c1b28">
+<title>응급실 24시 · 야간 당직</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%2310202f' width='48' height='48' rx='11'/%3E%3Cpath stroke='%2353e3c8' stroke-width='10' d='M24 6v36M6 24h36'/%3E%3C/svg%3E">
+<style>*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}
+:root{color-scheme:dark;--bg:#0c1925;--panel:#10212e;--line:#28404e;--text:#eff5fa;--muted:#a6bdca;--mint:#63efd1;--warn:#ffc164;--blue:#73c9fa;--bad:#ff847e;--mono:Consolas,"Cascadia Mono",monospace;--radius:13px;--bar:65px;--foot:38px;--cw:clamp(376px,30vw,493px);--dock:140px;--gap:clamp(12px,1.5vw,28px)}
+body{font:15px/1.45 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--text);background:var(--bg);letter-spacing:-.025em;display:grid;grid-template-rows:var(--bar) minmax(0,1fr) var(--foot);user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}button,a{font:inherit;color:inherit}button{touch-action:manipulation;cursor:pointer;border:none;background:#1e3747;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;padding:8px 13px;font-weight:650;border-radius:10px;transition:background .14s ease,color .14s ease;letter-spacing:inherit}button:hover:enabled{background:#2a5063}button:active:enabled{background:#45738a}button:disabled{cursor:default;opacity:.58}button:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button svg,svg{flex:none;display:block}button:has(svg:only-child){padding:8px}em{font-style:normal;color:var(--mint)}strong,b{font-weight:700}h1,h2,h3,p{margin:0}small,button small{font-size:12px;line-height:1.4;color:var(--muted);font-weight:500}p{line-height:1.62;word-break:keep-all;overflow-wrap:anywhere}a{color:var(--mint)}kbd{font:600 12px var(--mono);color:#afc4d0;border:1px solid #45616f;border-radius:4px;padding:2px 5px}button.flat{background:none;color:var(--muted)}button.flat:hover:enabled{color:white;background:#ffffff12}.primary,.primary:hover:enabled{background:var(--mint);color:#082e31}.primary:hover:enabled{background:#a9fae8}.primary small{color:#22515b}.subtle{background:#152c3b;border:1px solid var(--line)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted{color:var(--muted)}.wide{width:100%}.row,.line,.clock,#brand,#commands,header,footer,#footerButtons,#viewControls{display:flex;align-items:center;gap:10px}.line{justify-content:space-between}.wrap{flex-wrap:wrap}.push{margin-left:auto}.level0{--state:var(--bad)}.level1{--state:var(--warn)}.level2{--state:var(--blue)}.level3{--state:var(--mint)}.level4{--state:#acc0ca}
+header,footer{padding:0 var(--gap);position:relative;z-index:3}header{border-bottom:1px solid var(--line);background:#0d1d2a;gap:22px}#brand{font-size:22px;letter-spacing:-.055em;white-space:nowrap}#brand svg{width:29px}#brand b{font-weight:800}.clock{padding-left:20px;border-left:1px solid var(--line);color:#b5cbd4;font-size:14px;white-space:nowrap;gap:8px}time{color:#f1f9ff;font:700 22px var(--mono);letter-spacing:0}#headline{font-size:14px;color:#c2d4de;display:flex;gap:8px;align-items:center}#headline b{font:600 16px var(--mono);color:white}#commands{margin-left:auto;gap:6px}#commands button{min-width:38px;min-height:37px;border-radius:9px}#commands .speed{font:700 15px var(--mono);min-width:55px}.circle{border-radius:50%;background:var(--state);display:inline-block;width:8px;height:8px;flex:none}.capsule{font-size:12px;background:color-mix(in srgb,var(--state) 12%,transparent);color:var(--state);font-weight:700;display:inline-flex;gap:6px;align-items:center;padding:4px 9px;border-radius:7px;white-space:nowrap}
+main{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) var(--dock);grid-template-columns:minmax(0,1fr);grid-template-areas:"view" "dock";position:relative}
+main.close{--dock:81px;grid-template-columns:minmax(0,1fr) var(--cw);grid-template-areas:"view chart" "dock chart"}
+#viewport{grid-area:view;min-height:0;min-width:0;position:relative;overflow:hidden;background:radial-gradient(#264457,#101f30)}#gl{display:block;width:100%;height:100%;cursor:grab;touch-action:none}#gl:active{cursor:grabbing}
+#corners{position:absolute;left:var(--gap);right:var(--gap);top:15px;display:flex;align-items:flex-start;pointer-events:none;gap:8px}#corners button{pointer-events:auto}#toWard,#viewControls,#intro,#notice,#caption,#tray{background:#0d202eef;border:1px solid #54708177;box-shadow:0 5px 28px #04132124}#toWard:hover{background:#173548}#viewControls{margin-left:auto;gap:1px;border-radius:11px;padding:2px}#viewControls button{color:#e4f1f8;min-height:32px}
+#intro,#caption,#tray{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);border-radius:14px;max-width:calc(100% - 32px);width:max-content;padding:12px 20px}
+#intro{color:#d0e2eb;text-align:center;font-size:14px;pointer-events:none}#intro strong{color:white;margin-right:12px}
+#notice{position:absolute;top:65px;left:var(--gap);max-width:min(510px,77%);border-left:4px solid var(--mint);padding:11px 16px;font-size:14px;white-space:pre-line;word-break:keep-all;border-radius:8px;pointer-events:none;z-index:4;contain:layout paint}#notice.alert{border-left-color:var(--warn)}@keyframes arrive{from{opacity:0;transform:translateY(-5px)}}
+#caption{width:min(610px,90%);padding:13px 18px;word-break:keep-all}#caption em{display:block;font-size:13px;font-weight:700;margin-bottom:4px}#caption p{line-height:1.5}
+.tag{position:absolute;transform:translate(-50%,-50%);display:flex;gap:9px;align-items:center;background:#0c1c29f5;white-space:nowrap;color:var(--state);border:1px solid color-mix(in srgb,var(--state) 50%,transparent);padding:7px 12px;min-height:34px;box-shadow:0 4px 15px #02091033;font-size:14px}.tag b{color:white;font-family:var(--mono);font-size:16px}.tag span{pointer-events:none}
+#dock{grid-area:dock;display:grid;align-items:stretch;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px var(--gap);background:#0b1924}
+.card{display:block;text-align:left;padding:12px 17px 11px;border-radius:14px;background:linear-gradient(125deg,#182f3e,#142938);border:1px solid #2a4454;min-width:0;line-height:1.42;position:relative}
+.card:hover:enabled,.card.focused{border-color:var(--state);background:#1b3849}
+.card .no,.id{font:700 16px var(--mono);color:var(--state);letter-spacing:.03em}
+.card .name{font-weight:bold;font-size:18px}.card .complaint{font-size:14px;color:#bfd3df;margin:5px 0 9px;display:flex;align-items:center;gap:8px}
+.card .tip{font-size:12px;font-weight:600;color:var(--mint);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.card .vitals{display:flex;gap:clamp(8px,1.5vw,24px);align-items:center;font:700 17px var(--mono)}.card .vitals span{display:flex;gap:5px;align-items:baseline}
+.card .vitals small,#numbers small{color:#90afbe;font:600 11px/1.2 var(--mono);letter-spacing:0}
+.card .vitals span:first-child{color:var(--mint)}.card .vitals span:nth-child(2){color:var(--blue)}.card .vitals .bad{color:var(--bad)!important}
+.close #dock{padding:8px 12px;gap:8px}.close .card{padding:7px 11px;border-radius:10px}.close .name{font-size:15px}.close .card .row{gap:7px}.close .card .vitals{font-size:14px;gap:11px;margin-top:4px}.close .card .vitals span:nth-child(n+3),.close .card .complaint,.close .card .age{display:none}.close .card .no{font-size:13px}.close .card .capsule{font-size:11px;padding:2px 6px}
+footer{font-size:13px;border-top:1px solid #223949;background:#0a1720;color:var(--muted);justify-content:space-between;gap:6px}footer button{font-size:13px;min-height:28px;padding:2px 6px}#ticker{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}#footerButtons{gap:8px;white-space:nowrap}
+#chart{grid-area:chart;min-height:0;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid #2e4557;box-shadow:-6px 0 24px #00000015;position:relative;z-index:2}
+#patient{padding:17px 17px 12px;flex:none}#patient h2{font-size:21px}#patient .row{gap:9px}#patient .sub{font-size:14px;color:#b6ccd7;display:flex;align-items:center;gap:8px;padding-top:4px}
+#patient .flat{padding:6px;min-height:30px;font-size:13px}
+#monitor{margin:0 15px 10px;background:#081824;border:1px solid #203a49;border-radius:12px;padding:8px 12px;flex:none}
+#numbers{display:grid;grid-template-columns:1fr 1fr 1.35fr .67fr;gap:6px}#numbers div{display:flex;flex-direction:column;gap:3px}#numbers b{font:700 22px/1.08 var(--mono);letter-spacing:-.03em}#numbers div:first-child b{color:var(--mint)}#numbers div:nth-child(2) b{color:var(--blue)}#numbers .bad{color:var(--bad)!important}#rhythm{width:100%;height:44px;display:block}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);padding:0 14px;border-bottom:1px solid var(--line);flex:none}
+#tabs button{font-size:15px;background:none;color:var(--muted);border-radius:0;border-bottom:3px solid transparent;gap:6px;padding:10px 4px}
+#tabs button.sel{color:var(--mint);border-color:var(--mint)}#tabs button:hover{background:#142e3e}
+#sheet{overflow:auto;padding:15px 17px 16px;min-height:0;flex:auto;scrollbar-color:#355565 transparent;scrollbar-width:thin;outline:none}
+.legend{margin:17px 0 9px;font-weight:700;display:flex;align-items:center;font-size:15px;gap:7px}.legend:first-child{margin-top:0}
+#sheet .legend small{margin-left:auto}
+#sheet p,.report{font-size:14px}.report{border-radius:10px;padding:11px 13px;background:#193342;color:#eff5f8;margin-top:9px;line-height:1.56;word-break:keep-all;overflow-wrap:anywhere}
+.report:first-child{margin-top:0}.report.note{background:#112837;border:1px solid var(--line)}
+.report .line{margin-bottom:4px}.report b{color:var(--mint);font-size:13px}.report small{font-weight:500}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions.one{grid-template-columns:1fr}.actions button{font-size:14px;min-height:42px;line-height:1.4;padding:10px;word-break:keep-all}
+.actions button.complete{opacity:1;color:#93dcca;background:#183b40}.actions button.pending{opacity:1;background:#2b3945;color:var(--warn)}
+.actions button.selected{color:var(--mint);background:#184541;box-shadow:inset 0 0 0 1px var(--mint)}
+.actions button.open{justify-content:space-between;text-align:left;padding:11px 14px}
+.actions .open span{display:flex;align-items:center;gap:8px}.actions .open small{letter-spacing:0}
+.actions button.priority{color:#99eee0;background:#194445;border:1px solid #287370}
+.number{font:600 13px var(--mono)}
+#bottomChart{border-top:1px solid var(--line);padding:10px 16px;flex:none;display:flex;align-items:center;gap:9px}
+#bottomChart button{flex:1;padding:7px 9px;font-size:14px}#bottomChart button:first-child{max-width:40%}
+#points{position:absolute;inset:0;pointer-events:none}
+.spot{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);border-radius:50%;width:48px;height:48px;border:2px solid white;background:#37ccb84d;box-shadow:0 0 0 5px #27c4ad66,0 1px 8px #112a38aa;touch-action:none;min-height:0}
+.spot:before{content:"";width:10px;height:10px;background:white;border-radius:50%;box-shadow:0 0 6px #047e78}
+.spot span{position:absolute;background:#12293ae8;border-radius:7px;left:calc(100% + 9px);padding:6px 9px;font-size:13px;white-space:nowrap}
+.spot.ready{background:#5bf5c7b0;box-shadow:0 0 0 9px #20d4b055}
+#tray{padding:11px 12px;display:flex;align-items:center;gap:13px;min-width:min(410px,92%);max-width:96%;bottom:13px;z-index:2}#tray p{font-size:13px;color:#c6dbe4;line-height:1.45;margin-top:2px}#tray .text{max-width:415px}#handle,#dragGhost{width:57px;height:57px;border-radius:14px;background:var(--mint);color:#0c3941;touch-action:none;cursor:grab;flex:none}
+#tray>button:last-child{margin-left:auto}#dragGhost{position:absolute;pointer-events:none;z-index:5;transform:translate(-50%,-50%);display:grid;place-items:center;opacity:.85}
+.progress{margin-top:7px;height:4px;border-radius:8px;background:#385063;overflow:hidden}.progress div{background:var(--mint);height:100%;transform-origin:left}
+
+#backdrop,#loading{position:fixed;inset:0;background:#06131fb8;display:grid;place-items:center;backdrop-filter:blur(8px);z-index:8}
+#modal{background:#122937;border:1px solid #355264;padding:24px 26px;max-height:92dvh;overflow:auto;scrollbar-width:thin;border-radius:19px;width:min(620px,94vw);box-shadow:0 32px 95px #02101866;outline:none}#modal h2{font-size:22px}#modal h3{font-size:17px;margin:16px 0 6px}#modal p{font-size:14px;color:#c7dae4;margin:8px 0}#modal .report{background:#0e202e}#modal hr{border:none;border-top:1px solid var(--line);margin:16px 0}#modal .primary{margin-top:10px}#modal li{margin-bottom:6px}#modal ul{font-size:14px;padding-left:20px}#modal .score{font:700 34px var(--mono);color:var(--mint)}
+#loading{background:#0f2533;align-content:center;gap:19px}.introLogo{font-size:34px;font-weight:800;letter-spacing:-.06em}#loadText{color:#bfd3dd;padding:0 20px;text-align:center}.loadingBar{height:4px;overflow:hidden;border-radius:4px;width:225px;background:#28495d}.loadingBar:before{display:block;height:100%;width:50%;background:#62efd0;content:"";animation:wait 1.25s infinite alternate ease-in-out}@keyframes wait{to{transform:translateX(100%)}}
+#ecgChart{width:100%;background:#fffdf9;display:block;border-radius:8px;margin-top:9px;cursor:zoom-in}
+#ecgLarge{display:block;width:100%;border-radius:7px;margin:11px 0}
+#modal:has(#ecgLarge){width:min(1040px,95vw)}
+.outcome{padding:12px 0;border-top:1px solid var(--line);margin-top:14px}details{margin:9px 0}summary{font-size:14px;color:var(--mint);cursor:pointer}
+@media(max-width:1199px){
+ :root{--cw:376px;--gap:12px;--bar:57px;--foot:34px;--dock:126px}header{gap:14px}#headline{font-size:13px}.card{padding:8px 12px}.card .complaint{margin:4px 0 5px}.card .vitals{font-size:15px;gap:11px}#dock{gap:8px}.card .name{font-size:16px}.card .capsule{font-size:11px}#patient{padding:11px 14px 9px}#chart #sheet{padding:12px 14px}
+ .close .card .no{display:none}.close .card .vitals{gap:6px;font-size:13px}.close .card .capsule{font-size:11px;padding:2px 5px}
+ .close .card{padding:6px 8px}.close .card .name{font-size:14px}#intro strong{display:block;margin:0}#intro{padding:8px 14px}
+}
+@media(max-height:820px){
+ :root{--bar:54px;--foot:31px;--dock:122px}main.close{--dock:70px}#commands button{min-height:33px}#dock{padding-top:6px;padding-bottom:6px}#patient{padding:10px 14px 7px}#patient .sub{padding:2px 0 1px}#patient h2{font-size:18px}#monitor{padding:6px 11px;margin:0 12px 5px}#rhythm{height:30px}#numbers b{font-size:19px}#numbers div{gap:1px}#chart #sheet{padding:10px 13px}#bottomChart{padding:7px 12px}#tabs button{padding:7px 4px;min-height:35px;font-size:14px}.legend{margin:12px 0 6px;font-size:14px}.actions button,.actions button.open{min-height:36px;padding:8px 10px;font-size:13px}.report{padding:9px 11px;font-size:13px}.card .complaint{margin:4px 0 5px}#corners{top:10px}#intro{bottom:10px;padding:8px 14px}.close #dock{padding:6px 10px}
+}
+@media(max-width:1030px){
+ :root{--cw:342px;--gap:9px}.card .vitals span:nth-child(n+4),#headline,.clock span,.close .card .vitals small,.close .card .capsule .circle{display:none}#brand{font-size:19px}.clock{padding-left:12px}#tray .text{max-width:305px}#commands button{font-size:13px}.tag{padding:5px 9px;gap:6px}.close .card .capsule{padding:0;background:none}.close .card .row{gap:4px}.close .card .line{gap:3px}.close .card .vitals{gap:8px}.close .card{padding:6px}.close .card .name{font-size:13px}#toWard{font-size:13px}#toWard kbd{display:none}
+}
+@media(max-width:780px),(max-height:570px){
+ :root{--gap:7px;--bar:47px;--foot:28px;--dock:102px;--cw:306px}
+ #brand{font-size:17px;gap:6px}#brand svg{width:23px}time{font-size:16px}header{gap:9px}#commands{gap:4px}#commands button{min-height:31px;min-width:31px;padding:6px;font-size:12px}#commands .speed{min-width:39px;font-size:13px}#commands svg{width:16px;height:16px}#commands button span{display:none}.clock{padding-left:8px}
+ .card .age,.card .no,.card .vitals small,.close .card .capsule,.card .vitals span:nth-child(n+3),.card .circle{display:none}#dock{padding:5px 6px;gap:5px}.card{padding:7px;border-radius:10px}.card .line{gap:2px}.card .vitals{font-size:14px}.card .vitals span:nth-child(2):after{content:'%';font-size:10px}.card .name{font-size:14px}.card .capsule{padding:0 2px;font-size:11px}.card .complaint{font-size:12px;margin:4px 0}.card .tip{font-size:10px}
+ #intro{font-size:12px}#corners{top:7px}#viewControls button,#toWard{min-height:29px;padding:5px}#viewControls svg{width:16px;height:16px}#toWard{padding:5px 9px}
+ .tag{font-size:12px;min-height:28px}.tag b{font-size:13px}footer{font-size:11px}footer button{font-size:11px;min-height:23px}#footerButtons{gap:3px}#footerButtons small{display:none}.spot{width:37px;height:37px}.spot span{font-size:11px;padding:4px 6px;left:calc(100% + 5px)}
+ #tray{padding:7px 9px;bottom:7px;gap:7px;min-width:0}#tray b{font-size:13px}#tray p{font-size:11px}#handle,#dragGhost{width:41px;height:41px}#handle svg{width:25px}#notice{top:48px;font-size:12px;padding:7px 10px}
+ #caption{font-size:13px;bottom:10px;padding:8px 12px}#caption em{font-size:12px}
+}
+@media(max-width:840px) and (orientation:portrait),(max-width:650px){
+ :root{--dock:clamp(220px,32dvh,305px)}
+ main.close{--dock:52px;grid-template-columns:100%;grid-template-rows:minmax(0,36dvh) var(--dock) minmax(0,1fr);grid-template-areas:"view" "dock" "chart"}
+ #viewControls{gap:0}#dock{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr);gap:5px;padding:6px 9px}
+ .card{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:10px;row-gap:4px;padding:7px 11px}
+ .card .line{justify-content:start;gap:9px}.card .age,.card .no{display:inline;font-size:12px}.card .complaint{margin:0;font-size:13px;grid-column:1;grid-row:2}.card .vitals{grid-column:2;grid-row:1/3;display:grid;grid-template-columns:1fr 1fr;font-size:14px;gap:4px 9px}.card .vitals span{gap:2px}.card .vitals small{display:block;font-size:10px}.card .vitals span:nth-child(n+3){display:flex}.card .vitals span:nth-child(2):after{content:''}
+ .close #dock{padding:3px 6px;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr;gap:4px}.close .card{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px;min-height:0}.close .card .line{gap:5px}.close .card .capsule{display:flex;font-size:10px}
+ .close .card .vitals{display:flex;margin:0;font-size:12px}.close .card .vitals span:nth-child(2):after{content:'%';font-size:9px}
+ #chart{border-left:none;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(105px,1fr) 1.55fr;grid-template-rows:auto auto minmax(0,1fr) auto}
+ #patient{padding:7px 4px 6px 10px}#patient .row{gap:5px}#patient h2{font-size:15px}#patient .sub{font-size:11px;gap:4px}#patient .capsule,#patient button,#patient .id,#rhythm{display:none}#patient small{font-size:11px}
+ #monitor{margin:4px 6px 4px 0;padding:4px 7px;align-self:center}#numbers{gap:4px}#numbers small{font-size:10px}#numbers b{font-size:15px}#tabs,#sheet,#bottomChart{grid-column:1/3}
+ #tabs button{padding:5px 2px;min-height:30px;font-size:13px}#bottomChart{padding:5px 8px}#bottomChart button{min-height:31px;padding:5px;font-size:13px}
+ #sheet{padding:8px 11px!important}.actions{gap:6px}.actions button,.actions button.open{padding:8px 10px;font-size:13px;min-height:36px}
+ #tray{max-width:97%;bottom:4px}#tray .text{max-width:260px}#notice{top:43px;max-width:90%}
+ #modal{padding:16px}#intro{max-width:98%;width:max-content;white-space:nowrap;padding:8px 10px}#modal .line{gap:8px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ :root{--bar:40px;--foot:0px;--dock:80px;--cw:300px}main.close{--dock:44px}footer,#intro,#rhythm,#patient .sub{display:none}#patient{padding:3px 8px}#patient h2{font-size:15px}#monitor{margin:1px 9px 3px;padding:3px 9px}#numbers b{font-size:14px}#numbers small{font-size:9px}#tabs button{min-height:26px;padding:3px}#bottomChart{padding:4px}#bottomChart button{min-height:27px;padding:4px}.close .card .vitals{display:none}.close #dock{padding:3px 4px}#patient .flat{padding:2px}#tray{max-width:98%}#tray .text{max-width:218px}.card{min-height:0}#caption{max-width:95%;font-size:12px}
+}
+@media(max-width:410px){
+ #brand{font-size:15px}#commands{gap:1px}#commands .speed{min-width:34px}#commands button{min-width:27px;padding:4px}
+ #brand svg{width:19px}header{gap:5px}.card .age{display:none}.card .vitals{font-size:13px;gap:3px 7px}.close .card .capsule{font-size:10px}
+ .card .no{display:none}#numbers b{font-size:14px}.tag{font-size:11px;padding:4px 6px}#patient .sub{font-size:10px}#intro{font-size:11px}
+}
+
+.actions button span{display:flex;align-items:center;justify-content:center;gap:6px;word-break:keep-all}.actions button span svg{width:16px;height:16px}
+@media(max-width:1030px){.actions button span svg{width:14px;height:14px}.actions button:not(.open){padding:7px 5px;font-size:12px}}
+body{grid-template-columns:minmax(0,1fr)}
+header,footer,#main,#dock,#chart,#sheet,#patient,#monitor,#tabs,#numbers,#bottomChart{min-width:0}
+#main,#dock,#chart{overflow:hidden}#notice,#caption,#intro,#tray{overflow-wrap:anywhere}
+@media(max-width:440px){.card .vitals small{font-size:9px}.card .vitals{gap:4px 7px}.card .vitals span{gap:3px}#patient .sub{font-size:11px}#numbers{grid-template-columns:1fr 1fr 1.4fr .58fr}#numbers b{font-size:14px}#patient .row{gap:4px}.close .card .capsule{letter-spacing:-.06em}.close .card .name{font-size:12px}#tray p{font-size:10px}.close .card .vitals{gap:7px}}
+.trend{display:grid;grid-template-columns:78px minmax(30px,1fr) 51px 32px;align-items:center;gap:8px;font-size:13px}.trend strong,.trend small{text-align:right;font-family:var(--mono)}.trend svg{width:100%;height:34px}.report p+p{margin-top:7px}
+
+#scanner{position:absolute;left:12px;top:64px;max-height:60%;width:clamp(140px,24%,298px);padding:8px;border-radius:12px;border:1px solid #5eb6b9;background:#07131bea;pointer-events:none;box-shadow:0 4px 16px #001c3166}
+#scanner span{font-size:12px;color:var(--mint);font-weight:710}
+#scanner small{font-size:10px;display:block;text-align:right}
+#sonogram,.cine canvas{display:block;width:100%;margin:4px 0;border-radius:5px}
+#modal:has(.cine){width:min(870px,95vw)}.cine{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.cine>div{font-size:14px;color:var(--mint)}.cine canvas{aspect-ratio:368/228}
+.scanOrder{margin-top:11px}
+@media(max-width:800px),(max-height:545px){#scanner{left:6px;top:43px;width:min(29%,155px);padding:4px}#scanner span{font-size:11px}#scanner small{font-size:9px}#sonogram{margin:2px 0}.scanOrder{margin-top:6px}}
+@media(max-width:540px){.cine{grid-template-columns:minmax(0,1fr);gap:6px}.cine canvas{max-height:21dvh;object-fit:contain;background:#03080c}}
+
+#patient .sub{flex-wrap:wrap}#patient .sub span{white-space:nowrap}
+@media(max-width:540px){#patient .sub{gap:1px 8px;padding-top:1px}#patient .sub>span:first-child{width:100%}#scanner{width:min(27%,133px)}}
+</style></head>
+<body>
+<header>
+ <div id="brand"><svg width="34" height="34" viewBox="0 0 36 36"><path d="M12 2h12v10h10v12H24v10H12V24H2V12h10Z" fill="#62efd0" stroke-linejoin="round" stroke="#62efd0" stroke-width="3"/><path d="M1 18h10l3-5 5 11 3.5-8 2.5 2h10" stroke="#0e3841" stroke-width="2.5" fill="none"/></svg><b>응급실 <em>24시</em></b></div>
+ <div class="clock"><span id="moon"></span><span id="shiftName">야간 당직</span><time id="clock">02:14</time></div>
+ <div id="headline"></div>
+ <nav id="commands"></nav>
+</header>
+<main id="main">
+ <div id="viewport">
+  <canvas id="gl" aria-label="마우스나 터치로 시점을 돌릴 수 있는 3D 응급실"></canvas>
+  <div id="bedTags"></div>
+  <div id="corners">
+   <button id="toWard" data-a="home"></button>
+   <div id="viewControls"></div>
+  </div>
+  <div id="intro"><strong>세 환자가 동시에 도착했습니다</strong><span>우선 진료할 환자나 병상 카드를 선택하세요.</span></div>
+  <div id="notice" role="status" hidden></div>
+  <div id="points"></div>
+  <div id="scanner" hidden><span id="viewName"></span><canvas id="sonogram" aria-label="게임용 합성 초음파"></canvas><small>모의 초음파</small></div>
+  <div id="caption" hidden></div>
+  <div id="tray" hidden></div>
+  <div id="dragGhost" hidden></div>
+ </div>
+ <aside id="chart" hidden>
+  <div id="patient"></div>
+  <div id="monitor"><canvas id="rhythm" width="540" height="80"></canvas><div id="numbers"></div></div>
+  <div id="tabs"></div>
+  <div id="sheet" tabindex="-1"></div>
+  <div id="bottomChart"></div>
+ </aside>
+ <div id="dock"></div>
+</main>
+<footer><div id="ticker"></div><div id="footerButtons"></div></footer>
+<div id="backdrop" hidden><section id="modal" role="dialog" aria-modal="true" tabindex="-1"></section></div>
+<div id="loading"><div class="introLogo">응급실 <em>24시</em></div><div class="loadingBar"></div><p id="loadText">3D 응급실을 준비하고 있습니다.</p></div>
+<noscript>이 게임을 실행하려면 자바스크립트를 켜세요.</noscript>
+<script src="game.js?v=1191026a38"></script>
+</body></html>

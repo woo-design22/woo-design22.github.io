@@ -1,0 +1,98 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#201e1c"><title>달리는 앞발 · 한 입 더!</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#201e1c;color:#faf2e3;font:15px/1.55 system-ui,sans-serif;word-break:keep-all}main{max-width:1300px;margin:auto;padding:3vw 4vw 20px}header,nav,.menu,.buttons,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:clamp(22px,3.1vw,37px);letter-spacing:-.045em}
+a{color:#ffd57c;text-underline-offset:4px}a.play{text-decoration:none;background:#ffcc74;color:#322009;padding:10px 18px;border-radius:38px;font-weight:800}
+p{margin:5px 0;color:#d7cdbf}section{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0 16px}
+figure{margin:0;min-width:0}figcaption{margin:0 0 7px;font-weight:700}
+canvas{display:block;aspect-ratio:16/9;background:#302d29;width:100%;border-radius:14px}
+button,select{font:inherit;cursor:pointer;background:#3b3834;color:#fff1d7;border:0;padding:10px 16px;border-radius:24px;touch-action:manipulation}button:hover{background:#514c44}button:active{transform:scale(.96)}
+[aria-pressed=true],#toggle{background:#ffe1a8;color:#38240b;font-weight:800}#toggle{min-width:90px}
+#zoom{font-size:13px;padding:5px 12px}#stage{font-size:14px;color:#ffda95}
+nav{flex-wrap:wrap}.buttons{gap:7px;justify-content:start}.buttons button{min-width:44px}
+input{accent-color:#ffd285;margin:3px 0 10px;cursor:pointer;width:100%;height:30px}
+output{font-weight:800;font-variant-numeric:tabular-nums}i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+small{display:block;color:#c2b7a9;font-size:13px;margin-top:12px}label{cursor:pointer}
+footer{margin-top:20px;border-top:1px solid #524d46;padding:16px 0 22px;font-size:13px;color:#c2b7a9}
+footer a{margin-right:14px}summary{cursor:pointer;margin-bottom:7px}
+@media(max-width:740px){main{padding:14px 4vw}section{grid-template-columns:1fr;gap:10px;margin:12px 0 8px}figcaption{font-size:13px;margin:0 0 4px}body{font-size:13px}button,select{padding:8px 11px;min-height:40px}#zoom{min-height:29px}#toggle{min-width:62px}nav{gap:6px}a.play{padding:9px 13px}small{font-size:12px}.buttons{gap:5px}header+p{font-size:12px}#stage{font-size:13px}}
+@media(orientation:landscape) and (max-height:500px){main{padding:8px 3vw}header+p{display:none}section{grid-template-columns:1fr 1fr;gap:10px;margin:6px 0}canvas{max-height:48vh;width:auto;max-width:100%;margin:auto}input{margin:0;height:24px}#zoom{font-size:12px;padding:4px 9px;min-height:auto}h1{font-size:18px}a.play{padding:6px 12px}figcaption{font-size:13px}}
+@media(min-width:741px),(orientation:landscape){figcaption{min-height:31px}}
+</style></head>
+<body><main>
+<header><h1>달리는 고양이의 앞발</h1><a class="play" href="index.html?v=track7">게임 시작 ↗</a></header>
+<p>같은 순간을 옆에서 본 모습과 고양이 시점으로 비교해 보세요.</p>
+<section>
+<figure><figcaption>실제 고양이 · 연속사진<button id="zoom" aria-pressed="false">앞발 확대</button></figcaption>
+<canvas id="ref" width="1036" height="582" aria-label="고양이 옆모습과 두 앞다리 관절 추적선"></canvas></figure>
+<figure><figcaption>게임 · 1인칭 시점<span id="stage"></span></figcaption>
+<canvas id="pov" width="832" height="468" aria-label="게임의 실제 달리기 화면"></canvas></figure>
+</section>
+<nav><div class="buttons"><button id="prev" aria-label="이전 프레임">◀</button><button id="toggle">재생</button><button id="next" aria-label="다음 프레임">▶</button>
+<select id="rate" aria-label="재생 속도"><option value="2">초당 2장</option><option value="4" selected>초당 4장</option><option value="8">초당 8장</option><option value="37">게임 속도</option></select></div>
+<output id="num">01 / 12</output></nav>
+<input type="range" min="1" max="12" value="1" step="1" id="bar" aria-label="프레임 선택">
+<div class="menu"><span><i style="background:#50e8e0"></i>먼저 닿는 발　<i style="background:#ffad54"></i>나중에 닿는 발</span><button id="points" aria-pressed="true">관절 표시</button></div>
+<small>점선은 발이 가려져 위치를 추정한 구간입니다. 슬라이더를 움직이면 한 장씩 멈춰 볼 수 있습니다.</small>
+<footer>
+<details><summary>동작을 게임에 옮긴 방법</summary>
+<p>에드워드 머이브리지가 찍은 고양이 연속사진 20장에서 팔꿈치와 손목, 발끝의 위치를 손으로 표시하고 윤곽선에 맞춰 보정했습니다. 1번부터 12번까지를 이어 한 주기로 사용했습니다. 12번에서 한쪽 앞발이 착지하고 다음 주기의 2번에서 다른 발이 닿습니다.</p>
+<p>옆모습에서 읽은 2차원 좌표를 사용했습니다. 발이 겹친 구간과 좌우 간격은 추정했으며, 보폭과 속도는 게임에 맞게 조정했습니다. 게임 화면은 실제 달리기 중 같은 자세를 뽑은 것입니다. 재생 속도는 원본 촬영 속도와 다를 수 있습니다.</p>
+<p>CSV의 좌표는 각 사진에서 앞다리 영역을 자른 620 × 400 화면 기준입니다. 왼쪽 위가 원점이며 단위는 픽셀입니다. V는 관찰, P는 일부 가림, H는 가림으로 추정한 위치입니다.</p></details>
+<a href="https://commons.wikimedia.org/wiki/File:Cat_galloping_%28rbm-QP301M8-1887-719%29.jpg">원본 연속사진 ↗</a><a href="tracked.csv" download>좌표 20장 내려받기</a>
+<small>Eadweard Muybridge, <em>Animal Locomotion</em> (1887), Plate 719, Cat galloping. USC Digital Library, 2010. Public domain.</small>
+</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),rows=[[1.0, 368.0, 538.0, 195.0, 210.5, 215.9, 193.4, 321.1, 236.4, 360.2, "V", 332.8, 247.1, 457.1, 319.7, 510.4, 340.1, "V"], [2.0, 363.0, 538.0, 185.0, 191.9, 204.8, 128.5, 319.7, 147.9, 356.9, "V", 310.6, 239.6, 372.9, 320.1, 424.1, 353.6, "V"], [3.0, 361.0, 536.0, 173.0, 135.0, 212.0, 87.0, 302.0, 55.3, 335.7, "P", 247.6, 218.9, 257.9, 321.5, 302.3, 352.5, "V"], [4.0, 362.0, 543.0, 151.0, 206.0, 198.0, 205.0, 277.0, 133.0, 262.0, "P", 252.0, 218.0, 190.0, 321.0, 210.0, 350.0, "H"], [5.0, 365.0, 541.0, 139.0, 224.0, 218.0, 304.0, 253.0, 260.0, 257.0, "H", 239.0, 231.0, 259.3, 280.6, 203.6, 287.8, "V"], [6.0, 348.0, 541.0, 109.0, 261.0, 173.0, 365.0, 196.0, 323.0, 219.0, "H", 282.0, 181.0, 349.0, 235.0, 316.8, 259.9, "V"], [7.0, 347.0, 539.0, 100.0, 285.0, 137.0, 392.0, 159.0, 373.0, 196.0, "H", 310.0, 158.0, 389.5, 196.4, 367.9, 234.1, "V"], [8.0, 344.0, 547.0, 97.0, 332.4, 136.0, 450.8, 159.9, 457.7, 186.8, "V", 317.2, 149.6, 421.9, 212.3, 417.1, 230.6, "V"], [9.0, 344.0, 540.0, 102.0, 334.4, 164.6, 480.1, 179.9, 520.9, 201.1, "V", 312.0, 182.0, 439.0, 208.0, 463.7, 239.5, "V"], [10.0, 348.0, 542.0, 115.0, 361.6, 190.1, 478.8, 209.0, 505.5, 236.3, "P", 370.2, 184.9, 515.8, 211.0, 554.0, 230.0, "V"], [11.0, 344.0, 524.0, 116.0, 358.0, 203.1, 463.4, 274.2, 529.3, 298.4, "V", 382.7, 193.2, 490.2, 220.8, 538.3, 238.6, "V"], [12.0, 347.0, 536.0, 136.0, 299.7, 215.3, 344.5, 327.7, 412.7, 341.6, "V", 360.7, 211.7, 507.0, 250.7, 582.4, 262.5, "V"]],photo=new Image(),game=new Image()
+photo.src='profile.webp';game.src='game.webp'
+let frame=8,playing=false,tracking=true,zoomed=false,timer=0,ready=false
+const labels=['착지 후 지지','다른 발 착지','먼저 닿은 발 회수','발끝을 안으로','가슴 아래로 접기','손목을 접고 도약','앞발이 함께 뜸','손목 펴기','앞으로 뻗기','두 발을 길게','착지 준비','첫 발 착지']
+function draw(n){
+ frame=(n+12)%12
+ $('num').textContent=String(frame+1).padStart(2,'0')+' / 12'
+ $('bar').value=frame+1
+ $('stage').textContent=labels[frame]
+ if(!ready)return
+ const col=frame%4,row=Math.floor(frame/4),ctx=$('ref').getContext('2d')
+ const dx=zoomed?416:0,dy=zoomed?154:0,w=zoomed?620:1036,h=zoomed?349:582
+ ctx.drawImage(photo,col*1036+dx,row*582+dy,w,h,0,0,1036,582)
+ $('pov').getContext('2d').drawImage(game,col*832,row*468,832,468,0,0,832,468)
+ if(tracking){
+  const r=rows[frame]
+  ctx.save();ctx.scale(1036/w,582/h);ctx.translate(416-dx,148-dy)
+  for(const j of [4,11]){
+   const color=j===4?'#50e8e0':'#ffad54'
+   const dashed=r[j+6]!=='V'
+   ctx.setLineDash(dashed?[11,10]:[])
+   ctx.lineCap='round';ctx.lineJoin='round'
+   ctx.beginPath();ctx.moveTo(r[j],r[j+1]);ctx.lineTo(r[j+2],r[j+3]);ctx.lineTo(r[j+4],r[j+5])
+   ctx.lineWidth=10;ctx.strokeStyle='#0008';ctx.stroke()
+   ctx.lineWidth=5;ctx.strokeStyle=color;ctx.stroke()
+   ctx.setLineDash([])
+   for(let i=0;i<3;i++){
+    ctx.fillStyle=color;ctx.strokeStyle='#211b18';ctx.lineWidth=3;ctx.beginPath();ctx.arc(r[j+i*2],r[j+i*2+1],i===2?10:8,0,Math.PI*2);ctx.fill();ctx.stroke()
+   }
+  }
+  ctx.restore()
+ }
+}
+function play(on){
+ clearInterval(timer);playing=on
+ $('toggle').textContent=on?'멈춤':'재생'
+ if(on)timer=setInterval(()=>draw(frame+1),1000/Number($('rate').value))
+}
+function seek(n){play(false);draw(n)}
+$('bar').oninput=e=>seek(Number(e.target.value)-1)
+$('toggle').onclick=()=>play(!playing)
+$('prev').onclick=()=>seek(frame-1)
+$('next').onclick=()=>seek(frame+1)
+$('rate').onchange=()=>play(true)
+$('points').onclick=()=>{$('points').setAttribute('aria-pressed',tracking=!tracking);draw(frame)}
+$('zoom').onclick=()=>{$('zoom').setAttribute('aria-pressed',zoomed=!zoomed);draw(frame)}
+for(const canvas of document.querySelectorAll('canvas'))canvas.onclick=()=>play(!playing)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)})
+Promise.all([photo.decode(),game.decode()]).then(()=>{ready=true;draw(frame);if(!matchMedia('(prefers-reduced-motion:reduce)').matches)play(true)}).catch(()=>{$('stage').textContent='사진을 다시 불러와 주세요.'})
+</script></body></html>

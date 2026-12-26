@@ -1,7 +1,11 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c1b28">
-<title>응급실 24시 · 야간 당직</title>
+<title>응급의학과 24h</title>
+<meta property="og:title" content="응급의학과 24h">
+<meta property="og:description" content="3D 응급실에서 환자를 진찰하고 변하는 징후를 살펴 다음 처치를 결정하세요.">
+<meta property="og:url" content="https://woo-design22.github.io/er24/">
+<meta property="og:image" content="https://woo-design22.github.io/er24/preview.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect fill='%2310202f' width='48' height='48' rx='11'/%3E%3Cpath stroke='%2353e3c8' stroke-width='10' d='M24 6v36M6 24h36'/%3E%3C/svg%3E">
 <style>*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}
 :root{color-scheme:dark;--bg:#0c1925;--panel:#10212e;--line:#28404e;--text:#eff5fa;--muted:#a6bdca;--mint:#63efd1;--warn:#ffc164;--blue:#73c9fa;--bad:#ff847e;--mono:Consolas,"Cascadia Mono",monospace;--radius:13px;--bar:65px;--foot:38px;--cw:clamp(376px,30vw,493px);--dock:140px;--gap:clamp(12px,1.5vw,28px)}
@@ -132,10 +136,140 @@ header,footer,#main,#dock,#chart,#sheet,#patient,#monitor,#tabs,#numbers,#bottom
 
 #patient .sub{flex-wrap:wrap}#patient .sub span{white-space:nowrap}
 @media(max-width:540px){#patient .sub{gap:1px 8px;padding-top:1px}#patient .sub>span:first-child{width:100%}#scanner{width:min(27%,133px)}}
+
+/* Additional controls for the turn-based and surge modes */
+body.night{--gold:#ffcf78}
+.night .mint{color:var(--mint)}.night .gold,.night .lefttime{color:var(--gold)}.night .bad{color:var(--bad)}.night .level4{--state:#acc8d6}
+.night #commands{gap:6px}.night #commands button{white-space:nowrap}
+.night #commands .gold{background:#483c2b;border:1px solid #645239}
+.night .card .complaint,.night #patient .sub>span:first-child{white-space:nowrap;max-width:100%;text-overflow:ellipsis;overflow:hidden}
+.night .card{position:relative;overflow:hidden}
+.turnmark{position:absolute;right:14px;top:45%;color:#99b8c6;font-size:12px}
+.close .turnmark{display:none}
+.night .doorcard,.idleBay{background:#122736;border:1px dashed #365366;align-items:center;justify-content:center;display:flex;gap:13px;border-radius:13px;min-height:0;padding:6px 11px}
+.doorcard svg{color:var(--mint);flex:none}
+.doorcard span{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;font-size:16px}
+.doorcard small{font-weight:400;color:var(--muted);font-size:13px;line-height:1.35}
+.close .doorcard small{display:none}.close .doorcard span{font-size:14px}
+.idleBay{color:#8faebd}.idleBay b{font:700 17px var(--mono)}
+.branches{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin-bottom:13px}
+.branches button{flex:1;white-space:nowrap;min-height:33px;padding:6px 10px;font-size:13px;color:#c1d9e7;background:#172f40;border:1px solid #304f60}
+.branches .now{color:var(--mint);background:#184541;border-color:#378878}
+.branches button:hover:enabled{background:#254456}
+.night #sheet .nightList button{padding:8px 6px;line-height:1.25;font-size:13.5px}
+.night #sheet .nightList button span{overflow-wrap:anywhere;word-break:keep-all}
+#sheet .findMore,.findMore,.closeAction,.boundary{margin-top:12px}
+.night .dimline{display:block;font-weight:400;color:var(--muted);margin:10px 0;font-size:13px;line-height:1.6}
+#sheet .report{margin:12px 0 0;border-left:2px solid #416476}
+.night .report .line{gap:7px;align-items:start;margin-bottom:5px}
+.night .report .line small{white-space:nowrap;color:#b6cfd8}
+.night .report.warn{border-color:var(--bad);color:#ffcec0}.night .report.result{border-color:var(--blue)}.night .report.ok{border-color:var(--mint)}
+.night .report.blue{border-color:#57b7fd}
+.night details{padding:5px 0}
+.night .nightResult h3{font-size:20px;margin:13px 0 5px}.nightResult>small{color:#adc5d1}.nightResult p{color:#ccdde6;line-height:1.56;margin:12px 0}
+.nightResult p b{color:#e9f6ff}
+.night #modal .actions{margin:10px 0}.night #modal .confirm{margin-top:18px}
+.night #modal .actions .open{text-align:left}
+#finder,#incident{display:block;padding:12px 14px;font:inherit;color:#e9f8ff;background:#0a1b27;border:1px solid #315163;border-radius:10px;width:100%;margin:15px 0}
+#finder:focus-visible,#incident:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#found{max-height:51dvh;overflow:auto;scrollbar-width:thin;padding:0 4px 0 0}
+#found .open>span{display:inline;text-align:left}
+#found .open svg{flex:none}.night .code{color:var(--mint);font:700 14px/1.38 var(--mono)}
+.pickDx{white-space:normal;text-align:left;word-break:keep-all}.pickDx .code{flex:none}
+.night .skilllist{display:grid;gap:9px}.skilllist .skill{justify-content:space-between;gap:10px;padding:11px 12px;text-align:left;flex-wrap:nowrap}
+.skill span{display:grid;gap:4px}.skill em{white-space:nowrap;color:var(--gold);font-style:normal}
+.skill small{font-weight:400;color:#a9c3cf;font-size:13px}
+.night .skill:disabled{opacity:.65}
+.otherVersions{display:flex;gap:16px;font-size:14px}
+.night #footerButtons a{font-size:12px;color:#9edccf;white-space:nowrap;text-decoration:none}
+.night #modal .fader{display:grid;grid-template-columns:70px 1fr 54px;align-items:center;gap:12px;margin:17px 0;font-size:14px}
+.night #modal .fader input{accent-color:var(--mint);width:100%;margin:0}
+.night #modal .tracklist{padding:8px 0;margin:8px 0;font-size:13px}
+.night #modal [data-a=master]{margin-top:12px}
+.night #modal .fader span{text-align:right;color:var(--mint)}
+.night .surgeStats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0}
+.surgeStats div{display:grid;gap:5px;padding:10px;border-radius:8px;background:#0e202e}
+.surgeStats strong{font:700 18px var(--mono);color:var(--mint)}
+.surgeStats small{color:var(--muted);font-size:12px}
+.surge #sheet .actions{margin-top:13px}.surge .triage{color:var(--state);font-size:15px;border:1px solid color-mix(in srgb,var(--state) 35%,transparent)}
+.surge .triage .circle{background:var(--state)}.surge #headline{color:var(--gold)}
+.night #caption p{max-height:7.6em;overflow:auto;scrollbar-width:thin}
+.night #caption{max-width:min(620px,calc(100% - 30px));pointer-events:none}
+.night #notice{pointer-events:none}
+.night button:active:enabled{filter:brightness(1.22)}.night .actions button:active:enabled,.night .branches button:active:enabled{transform:translateY(1px) scale(.983)}
+.night button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.night .level4.tag{color:#daeaf4}
+.night #modal ul li{margin:9px 0}
+@media(max-width:1050px){
+ .night .turnmark{display:none}.doorcard small{font-size:12px}.doorcard span{font-size:14px}
+ .night #sheet .nightList button{font-size:12.5px;padding:6px}
+ .night .branches button{padding:6px 9px;font-size:12px}
+ .night .branches{gap:5px;margin-bottom:9px}
+ .night #commands{gap:4px}
+}
+@media(max-width:840px) and (orientation:portrait),(max-width:650px){
+ .night #intro{width:min(92%,400px);white-space:normal}
+ .night #intro span{display:block;font-size:11px;padding-top:2px}
+ .night #commands{margin-left:auto;min-width:0}.night #commands button{padding:5px 7px;min-height:31px;font-size:12px}
+ .night #commands button svg{width:16px;height:16px}.night .clock{display:none}
+ .night .doorcard{padding:4px 9px;border-radius:9px;gap:8px}
+ .night .doorcard span{flex-direction:row;gap:10px;align-items:center}.night .doorcard small{font-size:11px}
+ .night #sheet .actions button{min-height:35px}
+ .night #sheet .branches button{min-height:31px}
+ .night .close .doorcard span{font-size:11px;line-height:1.2;word-break:keep-all}
+ .night .close .doorcard svg,.night .close .doorcard small{display:none}
+ .night #patient .row{gap:4px}.night #patient .capsule{display:none}
+ .night #patient h2{font-size:16px}.night #sheet{padding:10px}
+ .night #chart #bottomChart button{min-height:35px;font-size:13px}
+ .night #caption{padding:8px 11px;bottom:5px;max-width:96%}.night #caption p{font-size:12px}
+ .night #patient .sub span{font-size:11px}.night #modal p{font-size:13px}
+ .night #modal .fader{gap:6px;grid-template-columns:56px 1fr 46px}
+ .night #footerButtons a{font-size:10px}.night.surge .close #sheet .triage{min-height:33px;font-size:13px}
+ .night.surge #sheet .report{margin-top:5px;padding:7px 9px}.night.surge #sheet .dimline{margin:6px 0}
+ .night.surge .close #sheet .actions{grid-template-columns:repeat(3,1fr);margin-top:9px}
+ .night .surgeStats div{padding:8px 5px}.night .surgeStats strong{font-size:15px}
+ .night #chart #tabs[hidden]+#sheet{grid-row:2/4}
+ .night #commands [data-a=help]{display:none}
+}
+@media(max-width:460px){
+ .night #brand{font-size:15px;white-space:nowrap;gap:6px}.night #brand svg{height:20px;width:20px}
+ .night #commands{gap:3px}.night #commands button{padding:5px 6px;font-size:11px}
+ .night #commands svg{width:15px;height:15px}.night #patient h2{font-size:14px}.night #patient .age{font-size:10px}
+ .night #patient .flat{padding:3px;font-size:10px}.night #patient .flat svg{display:none}
+ .night #sheet .branches button{font-size:11.5px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .night #commands button{font-size:12px;min-height:29px;padding:5px}
+ .night #sheet .branches{gap:4px}.night #sheet .branches button{font-size:11px;padding:4px 6px}
+ .night .branches button{min-height:28px}
+ .night #sheet .actions button{font-size:11.5px;min-height:28px}
+ .night #dock .doorcard svg,.night .doorcard small{display:none}
+ .night #dock .doorcard span{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.night button{transition:none}}
+.night footer{min-height:0}.night footer button:has(svg:only-child){min-height:0;padding:3px 6px}.night #commands button{min-width:30px}
+.night .card .vitals span:nth-child(2):after,.night .close .card .vitals span:nth-child(2):after{content:none}
+@media(max-width:840px) and (orientation:portrait),(max-width:650px){
+ .night #patient button.flat{display:inline-flex;min-width:27px;min-height:23px;padding:2px 3px;border:1px solid #315061;font-size:10px;color:var(--mint)}
+ .night #patient button.flat svg{display:none}.night #patient>.line{gap:2px}.night #patient>.line>.row{gap:4px;white-space:nowrap}
+ .night .surgeTimer{display:inline}.night.surge #dock .turnmark{display:block;font-size:11px;top:4px;right:7px}
+ .night.surge .close #dock .turnmark{right:5px;top:2px;font-size:10px}.night.surge .close #dock .capsule{display:none}
+ .night.surge .close #dock .name{margin-right:15px}.night.surge #dock .card:not(.focused) .turnmark{color:var(--gold)}
+}
+@media(max-width:370px){.night #patient .age{font-size:9px}.night #patient .row{gap:2px}.night #patient h2{font-size:13px}}
+
+/* Keep the dock on a single solid fill while the camera changes aspect. */
+.night #dock .card{background:#172e3d;transition:background-color .1s ease,border-color .1s ease}
+.night #dock .card:hover:enabled,.night #dock .card.focused{border-color:var(--state);background-color:#1b3849}
+@media(prefers-reduced-motion:reduce){.night #dock .card{transition:none}}
+
+
+@media(max-width:372px){header{gap:4px;padding-inline:7px}#brand svg,.night #brand svg{display:none}#brand,.night #brand{font-size:14px}.night #commands{gap:2px}.night #commands button{padding-inline:4px}}
+
 </style></head>
 <body>
 <header>
- <div id="brand"><svg width="34" height="34" viewBox="0 0 36 36"><path d="M12 2h12v10h10v12H24v10H12V24H2V12h10Z" fill="#62efd0" stroke-linejoin="round" stroke="#62efd0" stroke-width="3"/><path d="M1 18h10l3-5 5 11 3.5-8 2.5 2h10" stroke="#0e3841" stroke-width="2.5" fill="none"/></svg><b>응급실 <em>24시</em></b></div>
+ <div id="brand"><svg width="34" height="34" viewBox="0 0 36 36"><path d="M12 2h12v10h10v12H24v10H12V24H2V12h10Z" fill="#62efd0" stroke-linejoin="round" stroke="#62efd0" stroke-width="3"/><path d="M1 18h10l3-5 5 11 3.5-8 2.5 2h10" stroke="#0e3841" stroke-width="2.5" fill="none"/></svg><b>응급의학과 <em>24h</em></b></div>
  <div class="clock"><span id="moon"></span><span id="shiftName">야간 당직</span><time id="clock">02:14</time></div>
  <div id="headline"></div>
  <nav id="commands"></nav>
@@ -167,7 +301,7 @@ header,footer,#main,#dock,#chart,#sheet,#patient,#monitor,#tabs,#numbers,#bottom
 </main>
 <footer><div id="ticker"></div><div id="footerButtons"></div></footer>
 <div id="backdrop" hidden><section id="modal" role="dialog" aria-modal="true" tabindex="-1"></section></div>
-<div id="loading"><div class="introLogo">응급실 <em>24시</em></div><div class="loadingBar"></div><p id="loadText">3D 응급실을 준비하고 있습니다.</p></div>
+<div id="loading"><div class="introLogo">응급의학과 <em>24h</em></div><div class="loadingBar"></div><p id="loadText">3D 응급실을 준비하고 있습니다.</p></div>
 <noscript>이 게임을 실행하려면 자바스크립트를 켜세요.</noscript>
-<script src="game.js?v=1191026a38"></script>
+<script src="game.js?v=3d20d01459"></script>
 </body></html>

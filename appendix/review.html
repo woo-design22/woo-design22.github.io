@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>검토 기록지 | 응급수술실</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="notes.css?v=2.0.0"></head>
+<body>
+<header><div><a href="evidence.html" class="back">← 근거와 한계</a><a href="index.html" target="_blank" rel="noopener">게임을 새 탭에서 열기 ↗</a></div></header>
+<main>
+<div class="eyebrow">외부 검토용 초안　 /　 2.0</div>
+<h1>복강경 충수절제술 검토 기록지</h1>
+<p class="lead">모형과 실제 수술의 차이를 기록하는 빈 양식입니다. 문제가 있는 경우 증례, 단계, 시야 방향, 사용한 기구와 재현 방법을 적을 수 있습니다.</p>
+<aside><strong>검증 결과나 공인된 평가 도구가 아닙니다.</strong>사실성, 술기 연습의 타당성, 학습 전이는 각각 별도 평가가 필요합니다. 이 양식은 점수나 합격 여부를 계산하지 않습니다.</aside>
+<form id="review">
+<section>
+<h2>검토 조건</h2>
+<div class="cases">
+<div><label for="subject">증례</label><select id="subject" name="subject">
+<option>선택 전</option><option>01 · 비복잡성 충수염</option><option>02 · 천공성 충수염</option><option>두 증례 모두</option><option>조직 반응 실험</option></select></div>
+<div><label for="entry">입력 방식</label><select id="entry" name="entry"><option>선택 전</option><option>마우스와 키보드</option><option>터치</option><option>기타</option></select></div></div>
+<label for="context">대조한 자료와 검토 환경</label>
+<textarea id="context" name="context" rows="2" placeholder="자료의 서지 정보, 기기, 화면 크기, 게임 모드"></textarea>
+<small>이름, 연락처, 환자 정보, 비공개 영상 링크는 입력하지 마세요. 입력 내용은 서버로 보내지 않으며, 탭을 새로 고치면 사라질 수 있습니다.</small>
+</section>
+<section>
+<h2>검토 항목</h2>
+<div id="items"></div>
+</section>
+<section>
+<h2>추가 검증이 필요한 부분</h2>
+<label for="issues">환자 안전에 관한 오해, 반드시 수정할 부분, 추가로 대조할 근거</label>
+<textarea id="issues" name="issues" rows="4"></textarea>
+<p id="recap" role="status"></p>
+<button type="button" id="save">이 기기에 검토 기록 저장</button>
+<p><small>선택한 항목과 메모를 JSON 파일 하나에 저장합니다. 검토하지 않은 항목은 그대로 남습니다.</small></p>
+</section>
+</form>
+<section>
+<h2>모형 평가와 술기 평가를 구분하는 방법</h2>
+<p>실사와의 구분 가능성을 조사하려면 사용이 허가된 실제 영상과 게임에서 뽑은 장면을 같은 조건으로 준비하고 출처를 가린 상태에서 무작위 순서로 제시해야 합니다. 관찰자가 본인의 판단과 근거를 독립적으로 기록하도록 하고, 사전에 정한 판별 기준과 신뢰구간을 함께 보고합니다.</p>
+<p>조직 반응은 접촉 위치와 각도, 변위, 속도, 힘, 하중 유지 시간과 이완 곡선이 대응하는 계측 자료와 비교해야 합니다. 게임의 상대 변형 그래프를 실제 장력으로 해석하면 안 됩니다. 술기 평가에는 임상 전문가의 검토와 반복 측정, 서로 독립적인 평가자 간 일치도, 숙련 수준별 차이, 외부 과제에서의 학습 전이 검토가 추가로 필요합니다.</p>
+<p>평가 설계 참고 자료로 <a href="https://pubmed.ncbi.nlm.nih.gov/30456516/">충수절제술 가상현실 시뮬레이터 평가 연구</a>와 <a href="https://pubmed.ncbi.nlm.nih.gov/19088587/">시뮬레이터 검증 합의문</a>을 검토했습니다. 이 페이지의 문항은 이 게임을 위해 별도로 작성했습니다.</p>
+</section>
+<footer><a href="index.html">게임 첫 화면</a><a href="evidence.html">근거와 한계</a></footer>
+</main>
+<script>
+const topics=[
+ ['증례와 의사결정','병력, 진찰, CT 판독과 수술 선택의 근거가 서로 맞는가?'],
+ ['영상과 복강경 시야','빛 반사, 초점, 그림자, 시야 가장자리와 움직임에서 실제 영상과 다른 부분은 무엇인가?'],
+ ['해부 구조와 연결','말단회장, 맹장, 결장띠와 충수 기저부의 상대적 위치와 크기가 타당한가?'],
+ ['간막과 혈관','혈관의 분포와 주변 지방, 박리면이 실제 조직을 오인하게 하는 곳이 있는가?'],
+ ['기구 운동','기구 축과 관절의 정렬, 접근 방향과 가려짐에 어떤 차이가 있는가?'],
+ ['견인과 이완','잡은 위치, 견인 방향과 속도를 바꿀 때 변형의 범위와 원상 복귀가 타당한가?'],
+ ['압착과 절단','두 날의 위치, 물리는 조직, 압착을 푼 뒤와 절단 뒤의 변화에 문제가 있는가?'],
+ ['천공과 출혈','벽 결손과 주변 오염, 출혈 양상 및 환자 감시 장치 반응이 일치하는가?'],
+ ['검체와 종료','회수백 안의 검체, 두 절단 부위, 계수와 인계에서 누락된 부분은 무엇인가?'],
+ ['수술 후 관리','감염원 제거 상태, 항생제 계획, 퇴원 판단과 재발열 평가가 증례에 부합하는가?']
+]
+const form=document.getElementById('review'),root=document.getElementById('items')
+for(const [i,[label,q]] of topics.entries()){
+ const box=document.createElement('fieldset')
+ box.innerHTML='<legend>'+(i+1)+'　'+label+'</legend><div class="sheetRow"><label for="q'+i+'">'+q+'</label><select id="q'+i+'" name="q'+i+'"><option>미검토</option><option>일치</option><option>일부 차이</option><option>중대한 차이</option><option>판단 보류</option></select></div><label for="m'+i+'">관찰한 차이와 근거</label><textarea id="m'+i+'" name="m'+i+'" rows="2"></textarea>'
+ root.appendChild(box)
+}
+function count(){document.getElementById('recap').textContent='검토 상태를 기록한 항목　'+[...root.querySelectorAll('select')].filter(e=>e.selectedIndex>0).length+' / '+topics.length}
+count();form.onchange=count;form.onsubmit=e=>e.preventDefault()
+document.getElementById('save').onclick=()=>{
+ const read=n=>form.elements.namedItem(n).value
+ let row={build:'2.0',purpose:'가상 게임의 차이 기록용 초안',subject:read('subject'),input:read('entry'),context:read('context'),items:topics.map(([title,question],i)=>({title,question,observation:read('q'+i),comment:read('m'+i)})),issues:read('issues')}
+ let u=URL.createObjectURL(new Blob([JSON.stringify(row,null,2)],{type:'application/json;charset=utf-8'}))
+ const el=document.createElement('a');el.download='복강경충수절제술_검토기록.json';el.href=u;el.click()
+ setTimeout(()=>URL.revokeObjectURL(u),2000)
+}
+</script></body></html>

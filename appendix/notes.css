@@ -1,0 +1,65 @@
+@font-face{font-family:OR;src:url(PretendardVariable.woff2) format('woff2');font-weight:45 920;font-display:swap}
+:root{--line:#30434b;--mint:#70e4c3;color-scheme:dark;background:#091219;color:#d4e1e5}
+*{box-sizing:border-box}
+body{margin:0;font:440 17px/1.83 OR,'Malgun Gothic',sans-serif;letter-spacing:-.012em;word-break:keep-all;overflow-wrap:anywhere}
+header{background:#0d1b24;border-bottom:1px solid #253540}
+header div,main{width:min(872px,92vw);margin:auto}
+header div,footer{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+header a,footer a{font-size:15px;text-decoration:none;color:#9fb5c3}
+header div{height:62px}
+header .back{font-weight:690;color:#dcebf0}
+main{padding:clamp(28px,6vh,72px) 0 28px}
+a{color:var(--mint);text-decoration:underline;text-underline-offset:.24em;text-decoration-thickness:1px;text-decoration-color:#488578}
+a:hover{text-decoration-color:currentColor}
+.eyebrow{color:var(--mint);font-size:14px;font-weight:670;letter-spacing:.05em}
+h1{margin:12px 0 22px;font-size:clamp(29px,4vw,45px);font-weight:735;line-height:1.24;letter-spacing:-.044em;color:#fafcfc}
+h2{margin:0 0 17px;font-size:clamp(22px,3.3vw,29px);font-weight:715;line-height:1.37;letter-spacing:-.032em;color:#f3f8fb}
+h3{font-size:18px;margin:12px 0 4px;color:#d5e8ed}
+aside{padding:18px 22px;border-left:3px solid #e8b775;background:#29231d;color:#efd9b6;border-radius:0 8px 8px 0;font-size:.943em;line-height:1.72}
+aside strong{display:block;margin-bottom:4px;font-size:1.055em;color:#ffd08b}
+section{padding:37px 0;border-bottom:1px solid var(--line)}
+p{margin:.68em 0}
+section>:last-child{margin-bottom:0}
+.lead{color:#b5c6ce;font-size:1.07em;line-height:1.66;margin-bottom:1.35em}
+nav{padding:26px 0 18px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+nav a,.button,button{display:inline-flex;align-items:center;padding:7px 13px;border-radius:6px;text-decoration:none;background:#132734;border:1px solid #2c4451;font:580 15px/1.5 OR,sans-serif;color:#c3d8e4;cursor:pointer}
+.button{color:#8bedd5;border-color:#345d5a;background:#112f31;font-size:16px;padding:10px 17px}
+button{font-size:16px;background:var(--mint);color:#0f2c25;padding:10px 17px;border-color:transparent}
+button:hover{background:#a2f6de}
+.button:hover,nav a:hover{color:var(--mint);border-color:#6eb39e}
+.cases{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:24px 0}
+.cases>div{background:#10222d;border:1px solid #253741;border-radius:8px;padding:18px 22px}
+.cases p{font-size:16px;color:#cddce4;margin:5px 0 0}
+.cases b,dt{color:#8de9d1;font-weight:660}
+dl{display:grid;grid-template-columns:128px 1fr;gap:22px 13px}
+dd{margin:0}
+footer{margin-top:25px;justify-content:flex-start;gap:9px 22px}
+form>b{display:block;margin-bottom:6px}
+form>section{padding:24px 0}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:13px 0;background:#0e1d27}
+legend{padding:0 6px;font-weight:660;color:var(--mint)}
+label{display:block;margin:12px 0 5px;color:#c2dae4;font-weight:570;font-size:16px}
+input,textarea,select{border:1px solid #385662;border-radius:6px;padding:10px 13px;font:450 16px/1.44 OR,sans-serif;color:#edf9fd;background:#07131b;max-width:100%}
+select:focus,textarea:focus{outline:2px solid var(--mint)}
+textarea{width:100%;display:block;resize:vertical}
+.sheetRow{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 178px;gap:13px}
+.sheetRow+label{font-size:14px}
+#recap{font-size:15px;color:#95b6c3}
+small{color:#98b1bf;display:block;line-height:1.7}
+@media(max-width:666px){
+ body{font-size:16px;line-height:1.76}
+ header div{height:54px}
+ .cases,dl,.sheetRow{grid-template-columns:1fr;gap:9px}
+ .cases>div,aside,fieldset{padding:14px}
+ section{padding:24px 0}
+ dt{margin-top:8px}
+ dd{margin-bottom:4px}
+ .sheetRow select{width:100%}
+}
+@media print{
+ :root,body,dd,p,small,label,h1,h2,legend,a{background:white;color:#0a1014}
+ nav,header,button,footer,.button{display:none}
+ main{width:100%;padding:0}
+ aside,.cases div,fieldset,input,textarea,select{background:white;border:1px solid #789;color:#0d1218}
+ fieldset{break-inside:avoid}
+}

@@ -1,17 +1,114 @@
-<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>응급수술실 | 복강경 충수절제술</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#080f14;color:#e9f3f6;font:15px/1.6 "Malgun Gothic",sans-serif;word-break:keep-all;--green:#73e7c5;--line:#293840}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header,footer{padding:0 2vw;height:68px;border-bottom:1px solid var(--line)}header b{font-size:19px}small,label,footer{color:#98aeb8;font-size:12px}label{letter-spacing:1.5px;font-weight:bold;color:var(--green)}i{display:inline-grid;place-items:center;background:var(--green);color:#10212a;width:30px;height:30px;border-radius:9px;font:bold 26px Arial;margin-right:10px;vertical-align:middle}main{grid-template-rows:minmax(0,1fr);display:grid;grid-template-columns:1fr clamp(355px,29vw,470px);height:calc(100dvh - 112px)}aside{background:#101c24;padding:24px;overflow:auto;border-left:1px solid var(--line)}section{min-height:0;display:flex;flex-direction:column;min-width:0}#view{position:relative;flex:1;min-height:0;overflow:hidden;background:#04070a}#view canvas{width:100%;height:100%;touch-action:none;cursor:crosshair}#glass{position:absolute;inset:0;background:radial-gradient(ellipse closest-side,transparent 50%,#0a050629 85%,#030509d9 140%);pointer-events:none;box-shadow:inset 0 0 60px #01050899}#caption,#tag{position:absolute;pointer-events:none;left:22px;top:19px;font: bold 13px monospace;letter-spacing:1px;text-shadow:0 1px 4px black}#tag{top:auto;bottom:16px;background:#041115cb;padding:9px 13px;border-radius:5px;font:13px/1.5 sans-serif;right:auto;max-width:90%}nav{padding:10px 20px;height:85px;background:#060c10;justify-content:space-around}nav strong{display:block;font: bold 30px monospace}nav canvas{width:28%;height:55px}button,a{color:inherit}button{cursor:pointer;border:1px solid #36505b;background:#192c37;border-radius:8px;padding:11px 14px;font:bold 14px/1.5 inherit;font-family:inherit;font-weight:600;line-height:1.5;text-align:left}button:hover{background:#26434f;border-color:#72b3bc}.on,button.on:hover{background:var(--green);border-color:var(--green);color:#08221f}h1{font-size:25px;line-height:1.35;margin:10px 0 16px;letter-spacing:-1px}p{margin:12px 0;color:#cbdce2}article{background:#0b151c;padding:14px 16px;border-radius:10px;white-space:pre-line;margin:15px 0;color:#c8dbe0;font-size:14px;line-height:1.8}#actions{display:grid;gap:8px;margin-top:16px}#actions.tools{grid-template-columns:1fr 1fr}#msg{color:#f6c68a;margin-top:15px;font-size:14px}progress{width:100%;height:6px;accent-color:var(--green)}footer{border-top:1px solid var(--line);height:44px}dialog{background:#10202a;color:white;max-width:min(92vw,580px);border:1px solid #42616a;border-radius:14px;padding:25px}dialog::backdrop{background:#000a}a{color:var(--green)}#controls{display:flex;flex-wrap:wrap;gap:6px;padding:9px 12px}#controls:empty{display:none}#controls button,header button,footer button{padding:6px 11px;font-size:12px}#bar{background:#75f6cf;height:4px;width:0;bottom:0;position:absolute}#aim{position:absolute;width:26px;height:26px;border:1px solid #affff3;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);display:none}#aim:before{content:"";position:absolute;top:11px;left:11px;width:3px;height:3px;background:white}
-@media(max-width:800px){main{display:block;height:auto}header{height:52px}header small,nav canvas{display:none}header b{font-size:16px}section{height:51dvh;position:sticky;top:0;z-index:1;background:#071016}nav{height:56px;padding:4px}nav strong{font-size:21px}aside{padding:15px}h1{font-size:20px;margin:5px 0}#tag{left:7px;bottom:5px;padding:5px;font-size:11px}#caption{left:8px;top:9px}#controls{padding:4px}#controls button{padding:5px 7px}footer{height:auto;padding:10px}article{margin:8px 0}#actions{margin-top:8px}}
-.lap #glass{background:radial-gradient(ellipse 66% 87%,transparent 44%,#19060920 67%,#0c020599 89%,#010306 100%)}
-@media(max-width:800px){#controls{gap:3px}#controls button{padding:4px 6px;font-size:11px}.lap aside{padding-top:9px}.lap article{font-size:13px;line-height:1.45;padding:9px}.lap p{font-size:14px;margin:6px 0}.lap #actions{gap:5px;margin-top:8px}.lap #actions.tools{grid-template-columns:repeat(3,1fr)}.tools button{padding:9px 6px;font-size:12px;text-align:center}#msg{margin-top:5px}}
-</style>
-<header><b><i>+</i>응급수술실　<small>복강경 충수절제술</small></b><div class=row><label id=caseNo></label><button onclick="info.showModal()">도움말</button><button onclick="resetBox.showModal()">새 증례</button></div></header>
-<main><section><nav><canvas id=ecg width=400 height=80></canvas><div style="color:#71efac"><small>HR · bpm</small><strong id=hr>96</strong></div><div style="color:#66d8ff"><small>SpO₂ · %</small><strong id=ox>99</strong></div><div><small>BP · mmHg</small><strong id=bp>122/76</strong></div><div style="color:#f6cf84"><small>EtCO₂</small><strong id=co>—</strong></div></nav>
-<div id=view><div id=glass></div><div id=caption></div><div id=tag></div><div id=aim></div><div id=bar></div></div><div id=controls></div></section>
-<aside><div class=row><label id=phase></label><small id=count></small></div><progress id=prog max=100></progress><h1 id=title></h1><article id=chart></article><p id=prompt></p><div id=actions></div><div id=msg role=status></div></aside></main>
-<footer>가상 환자를 다룬 게임입니다. 실제 수술 지침이나 임상 수련용으로 사용할 수 없습니다.<button onclick="info.showModal()">근거와 한계</button></footer>
-<dialog id=resetBox><h1>증례 선택</h1><p>진행 중인 수술 기록은 초기화됩니다.</p><button onclick="start(0)">01　우하복부 통증</button> <button onclick="start(1)">02　발열과 복막 자극</button> <button onclick="resetBox.close()">취소</button></dialog>
-<dialog id=info><h1>복강경 충수절제술</h1><p>환자 기록을 읽고 방침을 고르세요. 복강 안에서는 오른쪽 버튼으로 드래그하면 시야가 돌아갑니다. 휠로 확대하고 왼쪽 버튼으로 조직을 짚습니다. 터치 화면에서는 ‘시야’와 ‘기구’를 전환하세요. 집게로 견인한 뒤에는 보조자가 그 위치를 유지합니다.</p><p>조직 표면에 기구 깊이가 자동으로 맞춰집니다. 당기는 방향과 거리, 접촉 부위, 봉합기 각도는 직접 조절합니다. 조준이 틀리면 손을 떼고 다시 맞추세요.</p><p>해부 구조는 절차적으로 만든 축약 모형입니다. 실제 CT나 환자 자료를 쓰지 않았습니다. 마취와 진입, 박리, 에너지 전달, 봉합, 지혈과 회복은 일부 생략하거나 단순화했습니다. 활력징후와 판정 기준은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
-<a href="https://pubmed.ncbi.nlm.nih.gov/37712310/" target=_blank>국내 3개 병원 응급 복부 수술 연구</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/41604201/" target=_blank>2025 WSES 지침</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK580514/" target=_blank>StatPearls 수술 해부와 술기</a> · <a href="https://www.who.int/teams/integrated-health-services/patient-safety/research/safe-surgery/tool-and-resources" target=_blank>WHO 안전 확인</a><p><a href="evidence.html" target="_blank">단계별 의학 근거와 생략한 과정 보기 ↗</a></p><p><button onclick="info.close()">돌아가기</button></p></dialog>
-<script src=three.min.js></script><script src=scene.js></script><script src=game.js></script><script src=input.js></script></html>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="game-build" content="lap-2.0.0">
+<meta name="theme-color" content="#080f15">
+<meta name="description" content="두 가상 증례의 기록을 읽고 실시간 3D 복강경 시야에서 기구를 움직여 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
+<title>응급수술실 | 복강경 충수절제술</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="suite.webp?v=2.0.0">
 
+<link rel="stylesheet" href="screen.css?v=2.0.0">
+</head>
+<body class="intro">
+<svg id="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="camIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3m0 12v3m-9-9h3m12 0h3"/></symbol>
+ <symbol id="hintIcon" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7z"/></symbol>
+ <symbol id="expandIcon" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M3 15v6h6"/></symbol>
+ <symbol id="helpIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M9 9a3 3 0 1 1 4 2.83q-1 .45-1 1.67m0 3v.3"/></symbol>
+ <symbol id="fileIcon" viewBox="0 0 24 24"><path d="M4 5h5l2 2h10v13H3V5zm2 6h11m-11 4h7"/></symbol>
+ <symbol id="exitIcon" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+ <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="handsIcon" viewBox="0 0 24 24"><path d="m15 6 4 4M4 20l3-6L18 3l3 3-11 11-6 3zM7 14l3 3"/></symbol>
+ <symbol id="clockIcon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4m4 4 2-2"/></symbol>
+</svg>
+<header>
+ <div class="brand">
+  <svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><circle cx="19" cy="19" r="15.5" stroke="currentColor" stroke-width="2.6" stroke-dasharray="19.6 4.75" stroke-dashoffset="-2.6"/><path fill="currentColor" stroke="none" d="M16.1 10h5.8v6.1H28v5.8h-6.1V28h-5.8v-6.1H10v-5.8h6.1Z"/></svg>
+  <b>응급수술실</b><span class="topic">복강경 충수절제술</span>
+ </div>
+ <div class="header-actions">
+  <div id="timer" title="증례 경과 시간"><svg><use href="#clockIcon"/></svg><span id="clock">00:00</span></div>
+  <button onclick="openDialog('resetBox')"><svg><use href="#fileIcon"/></svg>증례 선택</button>
+  <button onclick="openDialog('info')"><svg><use href="#helpIcon"/></svg>도움말</button>
+  <button id="expand" title="전체 화면" aria-label="전체 화면" onclick="largeView()"><svg><use href="#expandIcon"/></svg></button>
+ </div>
+</header>
+<main>
+<section id="field" aria-label="수술 화면">
+ <div id="view">
+  <div id="suite"></div>
+  <div id="glass"></div>
+  <div id="caption"></div>
+  <div id="scopeData"><span id="scopeLabel"></span><span id="zoomLabel"></span><button id="wideToggle" aria-label="수술 시야 크게 보기" onclick="focusView()" title="수술 시야 크게 보기 (F)"><svg><use href="#expandIcon"/></svg></button></div>
+  <div id="introHeading">
+    <div id="heroCode"></div><h2 id="hero"></h2><div id="lede"></div>
+    <div id="heroActions">
+      <button id="inspectButton" onclick="openAtlas()"><svg><use href="#camIcon"/></svg>3D 복강경 둘러보기<svg><use href="#chevron"/></svg></button>
+      <button id="benchButton" onclick="openBench()"><svg><use href="#handsIcon"/></svg>조직 반응 실험</button>
+    </div>
+  </div>
+  <div id="tag"></div>
+  <div id="aim"><span></span></div>
+  <div id="pin" hidden></div>
+  <div id="marker" hidden></div>
+  <div id="bar"></div>
+  <div id="loading">시야를 준비하고 있습니다</div>
+  <div id="msg" role="status" aria-live="polite"></div>
+ </div>
+ <div id="jawBar" hidden>
+   <span id="jawText" role="status"></span>
+   <button id="releaseJaw" onclick="reopen()">다시 열기</button>
+   <button id="fireJaw" onclick="fire()">봉합·절단</button>
+ </div>
+ <div id="controls"></div>
+ <nav aria-label="환자 감시 장치" id="monitor">
+   <div class="track heart"><canvas id="ecg" width="364" height="86"></canvas><div><small>HR <em>bpm</em></small><strong id="hr">96</strong></div></div>
+   <div class="track sat"><canvas id="pleth" width="256" height="86"></canvas><div><small>SpO₂ <em>%</em></small><strong id="ox">98</strong></div></div>
+   <div class="track pressure"><div><small>NIBP <em>mmHg</em></small><strong id="bp">122/76</strong></div><span id="mean"></span></div>
+   <div class="track co2"><canvas id="capno" width="218" height="86"></canvas><div><small>EtCO₂ <em>mmHg</em></small><strong id="co">—</strong></div></div>
+   <div class="track temp"><div><small>T <em>°C</em></small><strong id="temp">37.8</strong></div></div>
+ </nav>
+</section>
+<aside>
+ <div id="patient"><div class="pinner"><span id="caseNo"></span><b id="who"></b><span id="demographics"></span></div><span id="count"></span></div>
+ <div class="progress"><div id="segments"></div><div id="phase"></div></div>
+ <div id="task">
+   <h1 id="title"></h1>
+   <article id="chart"></article>
+   <p id="prompt"></p>
+   <div id="actions"></div>
+   <section id="plan" hidden><div class="options"><button id="guided" onclick="setGuidance(false)">안내</button><button id="independent" onclick="setGuidance(true)">직접 판단</button></div><small id="planNote"></small></section>
+   <div id="toolTip"></div>
+ </div>
+</aside>
+</main>
+<footer><span><i></i>가상 증례로 만든 게임입니다. 실제 진료나 수술 훈련에 쓸 수 없습니다.</span>
+ <a href="evidence.html" target="_blank" rel="noopener">근거와 한계 ↗</a>
+</footer>
+<dialog id="resetBox">
+ <div class="heading"><b>증례 선택</b><button aria-label="닫기" onclick="closeDialog('resetBox')"><svg><use href="#exitIcon"/></svg></button></div>
+ <p>증례를 선택하면 현재 진행 기록이 초기화됩니다.</p>
+ <button class="caseChoice" onclick="start(0)"><label>CASE 01</label><b>우하복부 통증</b><small>김민준 · 29세 남성</small><svg><use href="#chevron"/></svg></button>
+ <button class="caseChoice" onclick="start(1)"><label>CASE 02</label><b>발열과 복막 자극</b><small>이현우 · 42세 남성</small><svg><use href="#chevron"/></svg></button>
+</dialog>
+<dialog id="info">
+ <div class="heading"><b>복강경 충수절제술</b><button aria-label="닫기" onclick="closeDialog('info')"><svg><use href="#exitIcon"/></svg></button></div>
+ <p>두 성인 가상 환자 중 한 명을 선택해 의무기록을 읽고 치료 방침을 정합니다. 수술 중에는 실제로 보이는 조직을 직접 짚으세요. 잘못 선택해도 다시 판단할 수 있습니다.</p>
+ <dl>
+  <dt>시야 이동</dt><dd>오른쪽 버튼으로 드래그하면 회전합니다. Shift를 누른 채 드래그하면 중심이 옮겨집니다. 마우스 휠이나 두 손가락으로 확대하세요. 터치로 회전할 때는 ‘시야’를 먼저 누릅니다. 시야 오른쪽 위의 확대 아이콘이나 F로 넓게 볼 수 있습니다.</dd>
+  <dt>기구 선택</dt><dd>기구 그림이나 숫자 1~7을 누릅니다. 왼쪽 버튼이나 터치로 잡고, 아래로 견인하거나 위로 회수합니다.</dd>
+  <dt>봉합기</dt><dd>회전 버튼 또는 Q와 E로 각도를 바꿉니다. 위치를 맞춰 길게 누르면 조직을 문 채 멈춥니다. 화면을 드래그해 양끝을 확인한 뒤 ‘다시 열기’나 ‘봉합·절단’을 누르세요.</dd>
+  <dt>막힐 때</dt><dd>‘단서’를 누르면 설명과 함께 목표 지점이 표시됩니다. ‘정면’ 또는 R로 시야를 초기화합니다.</dd>
+ </dl>
+ <p>위치와 장력을 단순화했고 기구 깊이는 자동으로 맞춥니다. 마취와 진입, 조직 박리, 지혈과 회복의 일부는 생략했습니다. 화면 수치와 판정은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
+ <a href="evidence.html" target="_blank" rel="noopener">단계별 의학 근거와 한계 ↗</a>
+ <div class="done"><button class="on" onclick="closeDialog('info')">돌아가기</button></div>
+</dialog>
+<script src="three.min.js?v=2.0.0"></script><script src="maps.js?v=2.0.0"></script><script src="optic.js?v=2.0.0"></script><script src="scene.js?v=2.0.0"></script>
+<script src="elastic.js?v=2.0.0"></script><script src="physiology.js?v=2.0.0"></script><script src="instruments.js?v=2.0.0"></script><script src="plane.js?v=2.0.0"></script><script src="kinematics.js?v=2.0.0"></script><script src="surgery-motion.js?v=2.0.0"></script><script src="theatre.js?v=2.0.0"></script>
+<script src="scope.js?v=2.0.0"></script><script src="tactile.js?v=2.0.0"></script><script src="practice.js?v=2.0.0"></script><script src="game.js?v=2.0.0"></script><script src="input.js?v=2.0.0"></script>
+</body>
+</html>

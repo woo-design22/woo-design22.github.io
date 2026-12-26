@@ -1,112 +1,317 @@
 'use strict'
-const needed={4:0,5:0,6:0,8:3,9:1,10:2,12:4,13:2,14:5,15:0}
-function mode(v){resetGrip();look=v;[...$('controls').children].slice(0,2).forEach((b,i)=>b.classList.toggle('on',i===+v))}
-function choose(i){mode(false);tool=i;[...$('actions').children].forEach((b,k)=>b.classList.toggle('on',k===i));say('');rotate(0)}
-function rotate(d){angle=(angle+d+180)%180;$('tag').textContent=tools[tool]+(tool===2?'　봉합선 '+angle+'°':step===14?'　↑ 상단 ¼로 회수':'　·　조직을 직접 짚으세요')}
-function locate(e){
- let a=hit(e);if(!a)return null
- let q=a.point.clone().sub(body.position),n=a.object.name,r=canvas.getBoundingClientRect()
- Object.assign($('aim').style,{left:e.clientX-r.x+'px',top:e.clientY-r.y+'px',display:'block'})
- right.visible=tool!==0;stapler.visible=tool===2;clipTool.visible=tool===4;bag.visible=ring.visible=tool===5
- right.jaws.forEach(j=>j.visible=tool===1)
- place(right,q,!!drag,angle*Math.PI/180)
- if(tool!==1)right.position.add(V(0,0,-.56).applyQuaternion(right.quaternion))
- stapler.position.copy(q);stapler.rotation.z=angle*Math.PI/180;clipTool.position.copy(q)
- ring.position.copy(q);bag.position.copy(q);bag.position.z-=.21
- return {q,n,vessel:a.object.material===vein}
+const needed={4:0,5:0,6:0,8:3,9:1,9.5:6,10:2,12:4,13:2,14:5,15:0}
+let requestHover=null,spaceDown=false,pendingTap=null
+function mode(v){
+ if(lockedJaw)return
+ if(drag)cancel()
+ requestHover=null;resetGrip();look=v
+ document.body.classList.toggle('looking',look)
+ Array.from($('controls').children).slice(0,2).forEach((b,i)=>b.classList.toggle('on',i===+v))
+ if(look)$('tag').textContent='시야 회전　·　화면을 드래그하세요'
+ else if(revision)$('tag').textContent=freeMotion?'충수 또는 간막 위에서 드래그':'관찰할 조직을 짚으세요'
+ else rotate(0)
 }
-function valid(a){
- if(!a)return false
- let {n,q}=a
- if(needed[step]!==tool)return false
- switch(step){
- case 4:return n==='ileum'
- case 5:return n==='cecum'
- case 6:return n==='appendix'&&q.x<-.85||n==='cecum'&&q.distanceTo(base)<.52
- case 8:return n==='fluid'
- case 9:return n==='meso'&&q.x>.32&&q.y<.51&&a.vessel!==true
- case 10:return n==='meso'&&Math.abs(q.x)<.62&&q.y<.19&&q.y> -1.23&&angle===90
- case 12:return n==='bleed'
- case 13:return n==='appendix'&&q.x<-.96&&q.x> -1.55&&angle===0
- case 14:return n==='appendix'||n==='flap'
- case 15:return ['stump','line'].includes(n)
- }}
-function fail(a){
- if(tool!==needed[step])return wrong('이 단계에 맞는 기구를 다시 고르세요.')
- if(tool===2&&angle!==(step===10?90:0))return wrong('봉합선이 비스듬합니다. 회전 버튼으로 방향을 조정하세요.')
- wrong((names[a?.n]||'시야 밖')+' 부위입니다. '+(step===9?'충수 벽과 혈관을 피해 간막 가장자리를 잡으세요.':'경계를 다시 살피세요. 필요하면 단서를 열어 보세요.'))
+function choose(i){
+ if(lockedJaw||revision||!(step in needed))return
+ if(activity)activity.placements++
+ logAction("instrument",{name:tools[i]})
+ mode(false);tool=i
+ ;[...$('actions').children].forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})
+ say('');rotate(0)
+}
+function rotate(d){
+ if(drag||lockedJaw)return
+ angle=(angle+d+180)%180
+ $('tag').textContent=tools[tool]+(tool===2?'　·　봉합선 '+angle+'°':tool===5?'　·　위로 끌어올려 회수':tool===6?'　·　얇은 막에서 드래그':tool===1?'　·　조직을 잡고 드래그':tool===0?'　·　조직을 직접 짚으세요':'　·　해당 부위를 길게 누르세요')
+ if(activePose&&tool===2)approach(2,activePose.p,angle)
+}
+function magnify(d){
+ if(drag)return
+ scopeZoom(zoom+d)
+}
+function inform(reason,a){
+ const feedback={
+    collision:'두 기구가 서로 걸립니다. 위치를 바꾸거나 견인을 다시 잡으세요.',
+    outside:'복강경 시야 안으로 기구를 옮기세요.',instrument:'이 단계에 맞는 기구를 다시 고르세요.',
+    edge:'충수 벽을 피해 노란 간막의 오른쪽 가장자리를 잡으세요.',
+    vessel:'집게가 간막 혈관 위에 있습니다. 혈관이 없는 쪽으로 옮기세요.',
+    angle:'봉합선이 비스듬합니다. 회전 버튼으로 맞추세요.',
+    offcenter:step===10?'간막의 혈관 다발이 중앙에 오도록 맞추세요.':'충수와 맹장이 만나는 경계를 다시 확인하세요.',
+    tissue:(names[a?.n]||'다른 조직')+' 부위입니다. 경계를 다시 살피거나 단서를 확인하세요.'
+ }
+ if(feedback[reason])wrong(feedback[reason])
+ else if(names[reason])wrong('봉합기 안에 '+names[reason]+' 조직도 들어옵니다. 기구 위치를 바꾸세요.')
+ else wrong('시야와 기구 위치를 다시 확인하세요.')
+}
+function aimAt(e,good=false){
+ const r=canvas.getBoundingClientRect()
+ Object.assign($('aim').style,{left:e.clientX-r.left+'px',top:e.clientY-r.top+'px',display:'block'})
+ $('aim').classList.toggle('lock',good)
+}
+function hoverTool(e){
+ if(!e||lockedJaw||drag||look||!inside||revision||!(step in needed))return
+ const a=contact(e)
+ if(!a){hideAim();return}
+ aimAt(e)
+ if(tool!==0)approach(tool,a.q,angle)
+}
+function progress(x){
+ const ratio=100*sat(x)+'%'
+ $('bar').style.width=ratio
+ $('aim').style.setProperty('--hold',ratio)
+}
+function startHold(e,a){
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now(),q:a.q,p:0,plane:a.plane,
+   retract:step===9,aspirate:step===8,retrieve:step===14,hold:tool===2?1420:1120,
+   lastX:e.clientX,lastY:e.clientY}
+ if(step===9.5){beginSpread(e,a)}else if(drag.retract){
+   grasp={s:a.uv.x,t:a.uv.y}
+   model?.graspAt(primarySheet,grasp.s,grasp.t,false)
+   poseTissue(true)
+   stow();left.visible=true;place(left,grip,true)
+   $('tag').textContent='견인　·　아래로 당기고 초록 막대가 차면 놓으세요'
+ }else if(drag.retrieve){
+   approach(tool,a.q,angle,.001)
+   $('tag').textContent='회수백　·　화면 위쪽 ¼까지 끌어 올리세요'
+ }else{
+   approach(tool,a.plane||a.q,angle,.001)
+   $('tag').textContent=tool===2?'봉합기 정렬 확인　·　손을 떼면 중지':'작동 중　·　손을 떼면 중지'
+ }
+}
+function selectResult(a){
+ if(step===15){
+   const key=a.n==='stump'?'stump':'line'
+   if(inspected.has(key)){say('이미 살핀 곳입니다. 다른 절단선도 확인하세요.');return}
+   inspected.add(key)
+   if(inspected.size<2){show();say(names[key]+'에 출혈이 보이지 않습니다. 나머지 한 곳도 확인하세요.',true);return}
+ }
+ advance()
 }
 canvas.oncontextmenu=e=>e.preventDefault()
-canvas.onwheel=e=>{if(inside&&!drag){e.preventDefault();zoom=clamp(zoom-e.deltaY*.001,.73,1.65)}}
+canvas.onwheel=e=>{
+ if(drag?.bench){
+    e.preventDefault()
+    drag.depth=clamp(drag.depth-e.deltaY*.0026,-.38,.789)
+    moveBench({clientX:drag.lastX,clientY:drag.lastY});return
+ }
+ if(inside&&!drag){e.preventDefault();scopeZoom(zoom-clamp(e.deltaY,-144,144)*.0011,e.clientX,e.clientY)}}
 canvas.onpointerdown=e=>{
- if(!inside||drag||!e.isPrimary)return
- canvas.setPointerCapture(e.pointerId)
- if(look||e.button===2){drag={orbit:true,x:e.clientX,y:e.clientY};return}
- if(revision){let a=locate(e);if(a){$('tag').textContent=names[a.n];$('prompt').textContent=({ileum:'소장의 마지막 구간입니다. 맹장으로 들어가는 곳을 기준으로 충수 기저부의 위치를 가늠합니다.',cecum:'대장의 시작 부분입니다. 바깥쪽 세로 근육 띠가 충수 기저부에서 만납니다.',meso:'충수에 혈액을 공급하는 혈관이 지나는 복막 주름입니다. 혈관 분지는 사람마다 다릅니다.',appendix:'맹장에 붙은 끝이 막힌 관입니다. 모형에서는 부종과 발적을 강조했습니다.',hole:'충수 벽의 국소 결손을 어둡게 표시했습니다. 실제 천공은 이처럼 분명하지 않을 수 있습니다.',fluid:'천공에 동반된 탁한 액체를 표시했습니다. 색만으로 감염 여부를 확정할 수 없습니다.',fat:'주변 지방 조직을 단순화했습니다.',bowel:'주변 소장 고리입니다. 충수와 구별해 보호해야 합니다.'})[a.n]||names[a.n]}return}
+ if(touchStart(e)){pendingTap=null;return}
+ if(!inside||!lightingReady||drag||!e.isPrimary||e.button===1)return
+ settle();canvas.setPointerCapture(e.pointerId)
+ requestHover=null;hideAim()
+ if(lockedJaw?.firing)return
+ if(lockedJaw||look||spaceDown||e.button===2||e.shiftKey){
+   drag={id:e.pointerId,orbit:true,pan:e.shiftKey,x:e.clientX,y:e.clientY}
+   return
+ }
+ if(e.pointerType==='touch'&&!freeMotion&&!tool){
+    pendingTap={id:e.pointerId,x:e.clientX,y:e.clientY}
+    return
+ }
+ engageSurface(e)
+}
+function engageSurface(e){
+ const a=contact(e)
+ if(freeMotion){startBench(e,a);return}
+ if(revision){if(a)describe(a);return}
  if(!(step in needed))return
- let a=locate(e)
- if(!valid(a)){fail(a);return}
- if(!tool){
- if(step===15){inspected.add(a.n==='stump'?'stump':'line');if(inspected.size<2){show();say('한 곳의 상태를 확인했습니다. 다른 절단선도 살펴보세요.');return}}
- advance();return}
- drag={x:e.clientX,y:e.clientY,start:performance.now(),q:a.q,p:0}
- if(step===9){left.visible=true;place(left,a.q,true);right.visible=false}
- say('');if(tool===5)$('tag').textContent='↑　회수백을 위로 끌어 올리세요'
+ if(activity)activity.touched++
+ const reason=placement(a)
+ if(a)aimAt(e,!reason)
+ if(reason){if(tool&&a)approach(tool,a.q,angle);inform(reason,a);return}
+ say('');$('marker').hidden=true;marker=null
+ if(!tool){selectResult(a);return}
+ startHold(e,a)
+}
+function moveAction(e){
+ if(!drag||drag.id!==e.pointerId)return
+ if(drag.orbit){
+   if(drag.pan){shiftScope(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
+   yaw=clamp(yaw-(e.clientX-drag.x)*.0046,-.66,.66)
+   pitch=clamp(pitch+(e.clientY-drag.y)*.0046,-.53,.54)
+   drag.x=e.clientX;drag.y=e.clientY;return
+ }
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ const r=canvas.getBoundingClientRect()
+ drag.lastX=e.clientX;drag.lastY=e.clientY
+ if(drag.bench){moveBench(e);return}
+ if(drag.spread){spreadPlane(e,dx,dy,r);return}
+ if(drag.retract){
+   let t=dy/r.height*6.16/min(zoom,1.32)
+   if(t>1.52||abs(dx)>r.width*.183||t<-.32){
+     cancel();wrong('견인 방향이나 힘을 조절하세요. 간막이 너무 늘어나기 전에 멈추세요.');return
+   }
+   drag.p=sat(t);desiredLift=drag.p;desiredSide=clamp(dx/r.width*2.37,-.287,.287)*drag.p
+   progress(drag.p);aimAt(e,true)
+   $('tag').textContent=t>=1?'견인 유지　·　이제 손을 놓으세요':'견인　·　아래로 천천히 당기세요'
+   return
+ }
+ if(drag.retrieve){
+   const start=(drag.y-r.top)/r.height,end=(e.clientY-r.top)/r.height
+   drag.p=sat((start-end)/max(.031,start-.25))
+   if(end<=.25&&dy<0)drag.p=1
+   drawSpecimen(drag.p)
+   approach(5,drag.q,0,drag.p)
+   progress(drag.p);aimAt(e,true)
+   $('tag').textContent=drag.p>=1?'회수 위치　·　손을 놓으세요':'회수백　·　위로 끌어 올리세요'
+   return
+ }
+ let distance=Math.hypot(dx,dy)
+ // A finger can tremble slightly during a hold. Beyond that keep checking
+ // both the newly hit structure and the footprint before allowing closure.
+ if(distance>max(5,r.height*.012)){
+   const a=contact(e)
+   if(!a||distance>r.height*.039||placement(a)||drag.q.distanceTo(a.q)>.293){
+      cancel();say('기구가 움직여 작동을 멈췄습니다. 다시 맞춰 주세요.');return
+   }
+ }
 }
 canvas.onpointermove=e=>{
+ if(pinch(e)){pendingTap=null;return}
+ if(pendingTap?.id===e.pointerId){
+    if(Math.hypot(e.clientX-pendingTap.x,e.clientY-pendingTap.y)<8)return
+    drag={id:e.pointerId,orbit:true,x:pendingTap.x,y:pendingTap.y};pendingTap=null
+ }
  if(!inside||!e.isPrimary)return
- if(drag?.orbit){yaw=clamp(yaw-(e.clientX-drag.x)*.005,-.66,.66);pitch=clamp(pitch+(e.clientY-drag.y)*.005,-.54,.54);drag.x=e.clientX;drag.y=e.clientY;return}
- if(!(step in needed)||look)return
- if(drag&&step===9){
- let t=(e.clientY-drag.y)/canvas.clientHeight*6/zoom
- if(t>1.48||Math.abs(e.clientX-drag.x)>canvas.clientWidth*.19){cancel();wrong('견인이 너무 강하거나 옆으로 치우쳤습니다. 힘을 줄이고 다시 잡으세요.');return}
- drag.p=clamp(t,0,1);$('bar').style.width=100*drag.p+'%'
- if(Math.abs(lift-drag.p)>.055){lift=drag.p;anatomy();place(left,drag.q.clone().add(V(0,-lift*1.3,lift*.65)),true)}
- return}
- if(drag&&step===14){
- let y=(e.clientY-canvas.getBoundingClientRect().top)/canvas.clientHeight
- drag.p=y<=.25?1:0;let offset=clamp((drag.y-e.clientY)/canvas.clientHeight*7/zoom,0,4)
- dynamic.position.y=offset;left.position.y=grip.y+offset;ring.position.y=bag.position.y=drag.q.y+offset
- place(right,ring.position,true);$('bar').style.width=clamp((.75-y)*200,0,100)+'%';return}
- let a=locate(e)
- if(drag&&(!valid(a)||drag.q.distanceTo(a.q)>.38)){cancel();say('기구가 움직여 작동을 멈췄습니다. 다시 맞춰 주세요.')}
+ if(drag)moveAction(e)
+ else if(!look&&e.pointerType!=='touch')requestHover={clientX:e.clientX,clientY:e.clientY}
+}
+canvas.onpointerleave=()=>{if(!drag){requestHover=null;hideAim()}}
+function updateHold(t){
+ if(!drag||drag.retract||drag.retrieve||drag.orbit||drag.bench||drag.spread)return
+ drag.p=sat((t-drag.start)/drag.hold)
+ progress(drag.p)
+ if(activePose)activePose.pressure=drag.p
+ if(tool===2){
+    if(drag.p>=.62){latchJaw();return}
+    pressDepth=S(0,.62,drag.p)
+    progress(drag.p/.62)
+    $('tag').textContent='조직 압착　·　손을 떼면 중지'
+ }
+ if(drag.p>=1)finish()
 }
 function cancel(){
- if(step===9&&drag&&!drag.orbit){left.visible=false;lift=0;anatomy()}
- if(step===14){dynamic.position.y=0;place(left,grip,true)}
+ pendingTap=null
+ if(!drag){hideAim();return}
+ if(drag.bench){dropBench();return}
+ if(drag.spread){opening=0;anteriorWall()}
+ if(drag.retract){
+   model?.release()
+   left.visible=false;lift=desiredLift=gripOffset=desiredSide=0;poseTissue(true)
+ }
+ if(drag.retrieve){
+   dropSpecimen();place(left,grip,true)
+ }
+ const orbit=drag.orbit
  resetGrip()
+ if(!orbit&&step in needed)rotate(0)
 }
 function finish(){
+ if(!drag)return
+ const split=[10,13].includes(step)?beforeSplit(step,drag):null
  if(step===8)fluid=false
- if(step===9)lift=1
+ if(step===9){lift=desiredLift=1;gripOffset=desiredSide}
+ if(step===9.5){opening=1;access=true;anteriorWall()}
  if(step===10){divided=true;bleed=!!variant}
  if(step===12)bleed=false
  if(step===13)cut=true
- if(step===14){removed=true;dynamic.position.y=0}
- anatomy();advance()
+ if(step===14){removed=true;dropSpecimen()}
+ pressDepth=0
+ anatomy();advance();if(split)attachSplit(split)
 }
 canvas.onpointerup=e=>{
- if(!drag||!e.isPrimary)return
+ if(pendingTap?.id===e.pointerId){
+   let a=pendingTap;pendingTap=null
+   if(Math.hypot(a.x-e.clientX,a.y-e.clientY)<=8)engageSurface(e)
+   return
+ }
+ if(!drag||drag.id!==e.pointerId)return
  if(drag.orbit){resetGrip();return}
- if(drag.p>=1||step!==9&&step!==14&&performance.now()-drag.start>=1100)finish()
- else {cancel();say('완료 전에 놓아 취소했습니다. 다시 시도하세요.')}
+ if(drag.bench){dropBench();return}
+ moveAction(e)
+ if(!drag)return
+ if(!drag.retract&&!drag.retrieve)updateHold(performance.now())
+ if(!drag)return
+ if(drag.p>=1)finish()
+ else{cancel();say('완료 전에 놓아 취소했습니다. 다시 시도하세요.')}
 }
-canvas.onpointercancel=cancel;window.addEventListener('blur',()=>{if(drag)cancel()})
-let rate=96,last=0,beat=0
+canvas.onpointercancel=cancel
+canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId||pendingTap?.id===e.pointerId)cancel()}
+window.addEventListener('blur',()=>{spaceDown=false;cancel()})
+window.addEventListener('keydown',e=>{
+ if(!inside||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.code==='Space'&&e.target===document.body){e.preventDefault();spaceDown=true}
+ if(e.key==='Escape'){if(wideView)focusView(false);else if(lockedJaw)reopen();else cancel();return}
+ if(drag||e.repeat)return
+ const k=e.key.toLowerCase()
+ if(k==='f')focusView()
+ if(k==='r')homeCamera()
+ if(k==='h')showHint()
+ if(k>='1'&&k<='7'&&k.length===1)choose(+k-1)
+ if([10,13].includes(step)&&(k==='q'||k==='e')){if(tool!==2)choose(2);rotate(k==='q'?-15:15)}
+})
+window.addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false})
+
+
+let rate=0,last=-1,beat=0,lastTrace=0,alarmBalance=0
+function trace(id,phase,cycles,color,fn){
+ const c=$(id),ctx=c.getContext('2d'),w=c.width,h=c.height
+ if(!c.clientWidth)return
+ ctx.clearRect(0,0,w,h)
+ if(!fn)return
+ const windowEnd=phase%cycles/cycles
+ ctx.lineWidth=2;ctx.lineCap='round';ctx.strokeStyle=color
+ for(let j=0;j<2;j++){
+    const first=j?0:Math.round(w*(windowEnd+.047))
+    const stop=j?Math.round(w*windowEnd):w
+    ctx.beginPath()
+    for(let x=first;x<stop;x++){
+       const q=x/w*cycles
+       let y=h*(.82-fn(q%1,q))
+       ctx.lineTo(x,y)
+    }
+    ctx.stroke()
+ }
+}
 function monitor(t){
- let fever=variant&&step===21,goal=bleed?114:fever?108:step<3?(variant?106:96):step>19?81:76+variant*8+lift*4
- rate+=(goal-rate)*Math.min(1,(t-last)/1500);beat+=(t-last)*rate/60000;last=t
- $('hr').textContent=Math.round(rate+Math.sin(t*.0015));$('bp').textContent=bleed?'103/65':fever?'108/69':step<3?'122/76':step<20?'113/71':'118/73'
- $('co').textContent=step>=3&&step<20?inside?37:35:'—';$('ox').textContent=step<3?98:99
- let c=$('ecg').getContext('2d');c.clearRect(0,0,400,80);c.beginPath();c.strokeStyle='#71efac';c.lineWidth=2
- for(let x=0;x<400;x++){let u=(beat+x*.009)%1,f=(a,b)=>Math.exp(-(((u-a)/b)**2))
- c.lineTo(x,45-6*f(.14,.035)+8*f(.253,.017)-37*f(.28,.016)+14*f(.31,.018)-11*f(.56,.072)+Math.sin(x/42+t/500))}
- c.stroke()
+ const dt=last<0?0:min(.3,(t-last)*.001)
+ last=t
+ const fever=variant&&(step===21||step===22&&!revision),anesthesia=revision||step>=3&&step<20
+ const acute=bleed?1:0
+ alarmBalance+=(acute-alarmBalance)*(1-exp(-dt*(acute?.41:.27)))
+ if(step===0||revision)alarmBalance=0
+ const goal=fever?108:step===22&&!revision&&variant?104:step<3?(variant?106:96):!anesthesia?81:77+variant*6+lift*3+alarmBalance*8.4
+ if(!rate||step===0&&t-started<250)rate=goal
+ rate+=(goal-rate)*(1-exp(-dt*1.35))
+ beat+=dt*rate/60
+ if(t-lastTrace<33)return
+ lastTrace=t
+ let [sys,dia]=fever?[108,69]:step<3?[122,76]:anesthesia?[113,71]:[118,73]
+ let temp=fever?38.7:step<3?patients[variant].temperature:variant?37.8:36.9
+ $('hr').textContent=Math.round(rate+1.4*sin(t*.00151))
+ $('bp').textContent=sys+'/'+dia
+ $('mean').textContent='('+Math.round((sys+2*dia)/3)+')'
+ $('co').textContent=anesthesia?(inside?37:35):'—'
+ $('ox').textContent=anesthesia?99:98
+ $('temp').textContent=temp.toFixed(1)
+ $('clock').textContent=timeString(step===22&&elapsed?elapsed:performance.now()-started)
+ $('monitor').classList.toggle('event',!!(bleed||fever))
+ trace('ecg',beat,4,'#71f2a0',(u,x)=>.092*bell((u-.133)/.046)-.089*bell((u-.248)/.02)+.647*bell((u-.28)/.017)-.133*bell((u-.318)/.024)+.193*bell((u-.584)/.084)+.011*sin(x*4))
+ trace('pleth',beat+.613,3,'#5ce0fa',(u,x)=>.566*pow(sin(PI*pow(u,.616)),2.47)*exp(-u*.61)+.126*bell((u-.675)/.124)+.019*sin(x*6))
+ trace('capno',t*.00022,2,'#f5d473',anesthesia?(u)=>S(.098,.162,u)*(1.-S(.583,.636,u))*(.449+.137*u):null)
 }
 function frame(t){
- if(drag&&!drag.orbit&&![9,14].includes(step)){
- drag.p=clamp((t-drag.start)/1100,0,1);$('bar').style.width=100*drag.p+'%'
- if(drag.p===1)finish()}
- monitor(t);render(t);requestAnimationFrame(frame)
+ if(requestHover){hoverTool(requestHover);requestHover=null}
+ if(messageUntil&&t>messageUntil){$('msg').textContent='';messageUntil=0}
+ updateHold(t)
+ serviceJaw(t)
+ sampleActivity(t)
+ monitor(t)
+ balance(t)
+ render(t)
+ updateLabels()
+ benchTick(t)
+ requestAnimationFrame(frame)
 }
 start(0);requestAnimationFrame(frame)

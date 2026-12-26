@@ -23,7 +23,7 @@ function beginActivity(){
 function sampleActivity(t){
  if(!inside||revision||t<lastActivitySample+32||!activity)return
  lastActivitySample=t
- const p=drag?.retract?grip:drag?.retrieve?dynamic.position:activePose?.p
+ const p=drag?.apron?drag.tip:drag?.retract?grip:drag?.retrieve?dynamic.position:activePose?.p
  if(p){
      if(activity.last)activity.path+=p.distanceTo(activity.last)
      activity.last=p.clone()
@@ -43,7 +43,7 @@ function beginRecord(){
 }
 function exportRecord(){
  const result={
-   format:'lap-case/2',build:'2.3',scenario:variant+1,mode:independent?'직접 판단':'안내',
+   format:'lap-case/2',build:'2.4',scenario:variant+1,mode:independent?'직접 판단':'안내',
    disclaimer:'가상의 게임 기록입니다. 거리는 모형 좌표이고 시간은 게임 경과 초입니다. 진료와 숙련도 평가에 쓸 수 없습니다.',
    seconds:+(elapsed*.001).toFixed(1),hints:hintCount,retries:errors,stages:reviews,events:sessionData
  }
@@ -67,6 +67,7 @@ function configurePractice(){
  if(step===22&&!revision){
     $('actions').insertAdjacentHTML('afterbegin','<div class="outcome"><span>단서 '+hintCount+'회</span><span>재견인 '+sessionData.filter(m=>m.type==='regrip').length+'회</span><span>압착 해제 '+sessionData.filter(m=>m.type==='reopen').length+'회</span></div>')
     decisionReview()
+    visionReview()
     btn('actions','조작 기록 저장 · JSON',exportRecord)
  }
  if(!inside||revision)return
@@ -100,6 +101,8 @@ function configurePractice(){
  if(step===7)surveyPanel()
 }
 function allowJaw(yes){
+ displayTask()
+ $('fireJaw').classList.remove('blocked')
  $('jawBar').hidden=!yes
  $('actions').inert=yes
  $('controls').classList.toggle('latched',yes)
@@ -133,9 +136,16 @@ function reopen(reset=false){
 function fire(){
  const jaw=lockedJaw
  if(!jaw||jaw.firing||drag)return
+ const sight=jawSight(jaw)
+ if(sight){
+   logAction('lost-view',{reason:sight})
+   say(sight==='outside'?'봉합기 끝이 화면을 벗어났습니다. 정면으로 돌아가거나 시야를 넓히세요.':'다른 조직이 봉합기 끝을 가리고 있습니다. 시야를 바꿔 다시 확인하세요.')
+   return
+ }
  const obstacle=checkVolume(jaw.plane,jaw.angle,jaw.phase)
  if(obstacle){reopen();inform(obstacle);return}
  jaw.firing=true;jaw.start=performance.now()
+ displayTask()
  $('releaseJaw').disabled=$('fireJaw').disabled=true
  $('jawText').textContent='작동 중'
  $('tag').textContent='봉합과 절단을 진행합니다'
@@ -145,6 +155,7 @@ function fire(){
 function serviceJaw(t){
  if(!lockedJaw)return
  const jaw=lockedJaw
+ updateJawView(jaw,t)
  if(jaw.firing){
    let x=sat((t-jaw.start)/826)
    jaw.p=.62+.38*x
@@ -204,6 +215,7 @@ function surveyPanel(){
  $('chart').textContent=(a?'✓　충수 끝의 벽　'+(variant?'국소 결손이 보입니다.':'화면에서 벽이 이어져 보입니다.'):'○　충수 끝의 벽')+'\n'+
  (b?'✓　주변 공간　'+(variant?'탁한 액체가 보입니다.':'이 시야에 뚜렷한 액체 저류가 없습니다.'):'○　주변 공간')
  const ready=a&&b
+ displayTask()
  $('prompt').textContent=ready?'관찰한 범위에서 수술 기록에 남길 소견을 고르세요.':'충수 끝 쪽의 벽과 그 아래 공간을 각각 짚으세요. 벽이 끊겨 보이거나 액체가 고여 있으면 그곳을 짚습니다.'
  $('tag').textContent=ready?'두 곳 확인　·　소견을 선택하세요':'관찰한 부위　'+seenField.size+' / 2'
  for(let b of $('actions').querySelectorAll('button'))b.disabled=!ready

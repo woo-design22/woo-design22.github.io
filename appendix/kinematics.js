@@ -3,6 +3,7 @@
 // interlock, not a mechanical model of any particular medical device.
 function attachmentAt(n){
  switch(n){
+   case 3.5:return apronTarget()
    case 4:return pickPoint(ileum,.264,.5)
    case 5:return pickPoint(cecum,.39,.466)
    case 6:case 13:return pickPoint(appendix,rootU,.5)
@@ -78,7 +79,7 @@ function surfaceCrossing(m,q,dx,dy,collect=false,profile=jawProfile){
 function checkVolume(q,deg,phase){
  const a=PI*deg/180,dx=sin(a),dy=-cos(a)
  const target=phase===10?primarySheet:appendix,area=envelope(phase)
- const obstacles=[cecum,ileum,...field.children.filter(o=>o.name==='bowel'),appendix,primarySheet,proximalFlap,distalFlap]
+ const obstacles=[cecum,ileum,...field.children.filter(o=>o.name==='bowel'||(o.name==='apron'&&o.visible)),appendix,primarySheet,proximalFlap,distalFlap]
  for(let m of obstacles){
    if(!m||m===target)continue
    if(surfaceCrossing(m,q,dx,dy,false,area))return m.name
@@ -111,6 +112,7 @@ function placement(a,phase=step,selected=tool,deg=angle){
    return 'tissue'
  }
  switch(phase){
+ case 3.5:return apronContact(a)
  case 8:return n==='fluid'?'':'tissue'
  case 9:
     if(n!=='meso'||uv.x<.575||uv.x>.965||uv.y<.228||uv.y>.523)return 'edge'
@@ -197,6 +199,7 @@ function steerTissue(t,dt){
 function driveSurgery(t,dt){
  if(typeof step==='undefined')return
  steerTissue(t,dt)
+ if(typeof driveExposure==='function')driveExposure(t,dt)
  playRelease(t*1000)
  if(activePose){
    const {p,id,deg,pressure}=activePose

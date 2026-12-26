@@ -5,7 +5,7 @@ const patients=[
  {name:'김민준',age:29,id:'A291',temperature:37.8,wbc:'13,200'},
  {name:'이현우',age:42,id:'A402',temperature:38.6,wbc:'17,800'}
 ]
-const names={plane:'기저부 옆 얇은 조직',ileum:'말단회장',bowel:'소장 고리',cecum:'맹장',meso:'충수간막',appendix:'충수',wall:'복벽',fat:'지방 조직',line:'간막 절단선',stump:'충수 절단단',bleed:'출혈점',fluid:'탁한 액체',hole:'벽 결손',flap:'검체 쪽 간막'}
+const names={apron:'큰그물',plane:'기저부 옆 얇은 조직',ileum:'말단회장',bowel:'소장 고리',cecum:'맹장',meso:'충수간막',appendix:'충수',wall:'복벽',fat:'지방 조직',line:'간막 절단선',stump:'충수 절단단',bleed:'출혈점',fluid:'탁한 액체',hole:'벽 결손',flap:'검체 쪽 간막'}
 const tools=['관찰','무손상 집게','자동봉합기','흡인기','클립 적용기','회수백','박리 겸자']
 const phases=['응급실','마취와 안전 확인','복강 탐색','절제와 회수','종료 확인','회복과 경과']
 const ico=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -31,7 +31,9 @@ function wrong(s){
 }
 function openDialog(id){
  if(drag)cancel()
+ if(id==='info')$('briefTask').textContent=currentBrief()
  $(id).showModal()
+ $(id).scrollTop=0
 }
 function closeDialog(id){$(id).close()}
 async function largeView(){
@@ -44,7 +46,7 @@ function homeCamera(){zeroScope();yaw=0;pitch=0;zoom=1;hideAim()}
 function start(v){
  reopen(true);beginRecord()
  if(drag)cancel()
- freeMotion=false;lens.uDebug.value=0;settle()
+ freeMotion=false;lens.uDebug.value=0;settle();resetExposure()
  $('resetBox').close()
  revision=false;variant=v;step=0;returnTo=0;errors=0;notes=[]
  started=performance.now();elapsed=0;angle=0
@@ -56,6 +58,12 @@ function start(v){
 function goToCase(){
  if(step!==0||revision)return
  const brief=document.querySelector('aside')
+ const question=$('prompt')
+ question.tabIndex=-1
+ question.focus({preventScroll:true})
+ question.classList.remove('reading')
+ void question.offsetWidth
+ question.classList.add('reading')
  const vertical=brief.scrollHeight<=brief.clientHeight+1
  const smoothScroll=matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'
  if(vertical)brief.scrollIntoView({behavior:smoothScroll,block:'start'})
@@ -95,17 +103,17 @@ function patientHeader(){
  $('count').textContent=p.id
 }
 function setHeading(){
- let i=step<2?0:step<4?1:step<9?2:step<16?3:step<20?4:5
+ let i=step<2?0:step<3.5?1:step<9?2:step<16?3:step<20?4:5
  $('phase').textContent=revision?'자유 관찰':'0'+(i+1)+'　'+phases[i]
  $('segments').innerHTML=revision?'':phases.map((s,j)=>'<span class="'+(i===j?'currentSegment':i>j?'doneSegment':'')+'"></span>').join('')
- $('caption').textContent=revision?'3D   /   ATLAS':inside?'LAP   /   OR 03':step<3?'OR 03   /   수술 준비':step>=20?(step===22?'CASE REVIEW':'RECOVERY   /   경과 관찰'):'OR 03   /   수술 시야'
- $('scopeLabel').textContent=inside?'CAM 01':step<3?'':step<20?'OR CAM':''
+ displayTask()
+ $('scopeLabel').textContent=''
  $('heroCode').textContent=['GENERAL SURGERY   /   01','GENERAL SURGERY   /   02','PRE-OP   /   SIGN IN'][step]||
  (step===22?'CASE   /   REVIEW':step===20?'PACU   /   01':'POSTOP   /   02')
  $('hero').textContent=['복강경 충수절제술','치료 방침 결정','마취 전 안전 확인'][step]||
  (step===22?'증례 검토':step===20?'회복실 인계':variant?'수술 후 4일째':'퇴원 전 확인')
- $('lede').textContent=step===0?(variant?'발열과 복막 자극 · 통증 발생 36시간':'우하복부 통증 · 통증 발생 14시간'):step===1?'환자와 치료 방법을 상의합니다.':step===2?'환자 정보와 마취 위험을 확인합니다.':step===22?'증례 진행 시간 '+timeString(elapsed)+'　·　재시도 '+errors+'회':step===20?'수술 중 소견을 바탕으로 다음 치료를 결정합니다.':variant?'열이 다시 오르고 복통이 심해졌습니다.':'회복 상태와 퇴원 후 계획을 검토합니다.'
- if(step===0&&mobile)$('heroCode').textContent='가상 증례 0'+(variant+1)+'　·　의료 교육용 아님'
+ $('lede').textContent=step===0?'환자 기록과 CT를 보고 진단을 고르세요.':step===1?'환자와 치료 방법을 상의합니다.':step===2?'환자 정보와 마취 위험을 확인합니다.':step===22?'증례 진행 시간 '+timeString(elapsed)+'　·　재시도 '+errors+'회':step===20?'수술 중 소견을 바탕으로 다음 치료를 결정합니다.':variant?'열이 다시 오르고 복통이 심해졌습니다.':'회복 상태와 퇴원 후 계획을 검토합니다.'
+ if(step===0)$('heroCode').textContent='가상 증례 0'+(variant+1)+'　·　의료 교육용 아님'
  $('heroActions').hidden=step!==0
 }
 function picker(on){
@@ -122,7 +130,9 @@ function show(){
  resetGrip();look=false;tool=0;marker=markedPoint=null;assist=false;tipMessage=''
  document.body.classList.remove('looking')
  $('marker').hidden=$('pin').hidden=true
- inside=revision||step>=4&&step<=17
+ inside=revision||step>=3.5&&step<=17
+ $('prompt').classList.remove('reading')
+ enterExposure()
  if(wideView)focusView(false)
  left.visible=!!(inside&&lift>.85&&!removed)
  if(left.visible)place(left,grip,true)
@@ -206,6 +216,7 @@ function show(){
  case 1:ask('환자와 치료 결정',v?'초기 수액과 항생제 치료를 시작했다. 혈압은 유지되지만 국소 복막 자극이 뚜렷하다. 마취와 수술이 가능하며 환자는 수술에 동의했다.':'혈압은 안정적이다. 환자는 항생제 치료의 장단점과 재발 가능성, 수술 위험을 들은 뒤 이번 입원 중 수술을 원했다.','이 환자에게 맞는 계획을 고르세요.',v?'안정화와 함께 신속히 수술로 감염원 제거':'이번 입원 중 24시간 이내 복강경 수술',['추적 계획 없이 항생제 치료 후 퇴원',v?'천공과 복막 자극 소견이 있습니다.':'선별된 환자에게 항생제 치료도 가능하지만 이 환자의 선택과 추적 계획을 고려하세요.'],['경피적 농양 배액을 우선 시행','배액할 농양이 영상에서 확인되지 않았습니다.']);break
  case 2:ask('마취 전 확인',who+'\n팔찌　'+(v?'A402':'A291')+'　/　복강경 충수절제술 동의서 일치\n알레르기 문진 완료. 산소포화도 측정 중. 마취기 점검 완료. 마지막 식사 시각이 비어 있다.','마취팀과 무엇을 확인할까요?','마지막 섭취 시각과 흡인 위험, 기도 및 출혈 대비를 공유',['마지막 섭취는 수술실 도착 시각으로 기록','마지막 섭취가 불명확합니다. 마취팀이 위험을 평가해야 합니다.']);break
  case 3:ask('절개 전 타임아웃','마취팀이 흡인 위험을 평가하고 전신마취를 시행했다. 환자와 수술명은 일치한다. 영상은 화면에 열려 있다.\n'+(v?'치료용 항생제 투여 중. 투여 시각 인계가 빠졌다.':'예방적 항생제 처방은 있으나 투여 기록이 없다.'),'팀원 소개 후 절개 직전에 남은 일은 무엇일까요?','잠시 멈춰 항생제 투여 상태와 수술 계획, 예상 위험을 구두 확인',['처방이 있으니 투여가 끝났다고 보고 진행','처방과 실제 투여는 다릅니다. 투여 여부와 시점을 확인하세요.']);break
+ case 3.5:hands('시야 확보','복강경을 넣었습니다. 렌즈에 김이 서리고, 장 앞에 노란 지방막이 늘어져 있습니다.',scopePrompt(),'무손상 집게로 큰그물의 아래쪽을 잡고 위로 끌어 올리세요.');break
  case 4:hands('회맹부를 찾아보세요','안전 확인과 항생제 투여를 마쳤습니다. 기복과 포트 삽입은 모의 과정으로 진행했습니다.','관찰 도구로 맹장에 이어지는 말단회장을 짚으세요.','화면 위쪽에서 오른쪽으로 이어지는 매끈한 장을 따라가 보세요.');break
  case 5:hands('결장띠의 주행','말단회장이 굵은 대장으로 들어갑니다. 이 접합부 아래로 막힌 주머니가 보입니다.','결장띠가 보이는 맹장을 짚으세요.','왼쪽의 주름진 굵은 장을 살펴보세요.');break
  case 6:hands('충수 기저부','결장띠가 모이는 곳에서 가는 관이 시작됩니다. 끝의 위치는 환자마다 다릅니다.','충수가 맹장에서 시작하는 부위를 짚으세요.','붉은 관의 왼쪽 끝과 맹장의 경계를 살펴보세요.');break
@@ -219,7 +230,7 @@ function show(){
  case 13:hands('기저부 봉합과 절단','충수 기저부는 봉합 가능한 상태입니다. 맹장 벽이나 회장이 함께 물리지 않는지 살피세요.','자동봉합기를 충수의 긴 축과 직각으로 맞추고, 맹장과 맞닿은 충수 쪽을 길게 누르세요.','정면에서 봉합선이 세로가 되도록 0°로 맞추세요.');break
  case 14:hands('검체 회수','절제한 충수가 보조 집게에 고정돼 있습니다. 복벽에 직접 닿지 않도록 회수합니다.','회수백으로 충수 몸통을 잡아 화면 위쪽의 회수 경계까지 끌어 올린 뒤 놓으세요.','충수 중앙부터 화면 위쪽 ¼까지 끌어 올리세요.');$('tag').textContent='↑　화면 상단 ¼까지 회수';break
  case 15:hands('최종 시야 점검','검체는 회수했습니다. 압력을 낮춘 상황을 가정합니다.\n확인한 부위　'+inspected.size+' / 2','관찰 도구로 충수 절단단과 간막 절단선을 각각 짚어 출혈과 벌어짐을 확인하세요.','맹장 옆의 짧은 세로 봉합선과 오른쪽 위의 긴 가로 봉합선을 확인하세요.');break
- case 16:ask('배액관 판단','두 절단선에 활동성 출혈이나 육안상 벌어짐이 없습니다. 남은 오염이나 배액할 농양도 없습니다.','이 증례에서 마무리 계획을 정하세요.','일상적인 배액관 삽입 없이 최종 확인',['염증이 있었으므로 예방적 배액관 삽입','복잡성 충수염도 일률적인 배액관 삽입은 권장되지 않습니다.']);break
+ case 16:ask('배액관 판단','두 절단선에 활동성 출혈이나 육안상 벌어짐이 없습니다. 배액할 액체 저류나 농양도 보이지 않습니다.','이 증례에서 마무리 계획을 정하세요.','일상적인 배액관 삽입 없이 최종 확인',['염증이 있었으므로 예방적 배액관 삽입','복잡성 충수염도 일률적인 배액관 삽입은 권장되지 않습니다.']);break
  case 17:ask('거즈 계수가 맞지 않습니다','수술 시작 전 거즈 10장. 사용 후 7장, 미사용 2장. 기구와 바늘 수는 일치합니다.','포트를 빼기 전에 무엇을 할까요?','팀에 알리고 종료를 멈춰 재계수와 수색',['나중에 회복실에서 기록을 수정','거즈 한 장의 위치가 확인되지 않았습니다.']);break
  case 18:ask('포트 제거와 창상 확인','거즈 한 장을 계수대에서 찾아 재계수했습니다. 총 10장입니다. 복강과 포트 부위도 확인했습니다. 배꼽 포트는 12 mm입니다.','이 수술팀의 창상 관리 계획을 고르세요.','직시하에 제거와 지혈 확인, 큰 배꼽 포트의 근막 결손 봉합',['모든 포트를 피부만 덮고 종료','큰 배꼽 포트는 포트 부위 탈장 위험을 고려합니다.']);break
  case 19:ask('수술실 퇴실 전',who+'\n수술명과 계수 기록 일치. 검체 라벨에 환자 번호가 빠져 있습니다.','회복실 인계 전에 남은 일은 무엇일까요?','환자와 검체 라벨을 대조해 보완하고 병리 의뢰와 회복 계획 확인',['검체에 수술명만 쓰고 인계','검체가 어느 환자의 것인지 확인할 수 있어야 합니다.']);break
@@ -240,6 +251,7 @@ function show(){
  }
 
  configurePractice()
+ refreshExposure()
  if($('actions').classList.contains('tools'))$('widePrompt').textContent=$('prompt').textContent
  document.querySelector('aside').scrollTop=0
  if(window.scrollY)window.scrollTo({top:0,behavior:'instant'})
@@ -248,11 +260,11 @@ function show(){
 }
 function advance(){
  recordStage();settle()
- step=step===9?(access?10:9.5):step===9.5?10:step+1
+ step=step===3?3.5:step===3.5?4:step===9?(access?10:9.5):step===9.5?10:step+1
  if(step===8&&!variant)step++
  if(step===11&&!variant)step=13
  if([7,9,9.5,10,11,12,13,14,15,16].includes(step)&&assist)homeCamera()
- if(step===4){yaw=-.159;pitch=-.109;zoom=1.07}
+ if(step===3.5||step===4){homeCamera();yaw=-.159;pitch=-.109;zoom=1.07}
  if(step===7&&independent){homeCamera();pitch=-.073;zoom=1.28;focusOffset.set(1.26,-.14,0)}
  if((step===8||step===9&&!variant)&&independent){homeCamera();pitch=-.109;zoom=1.07}
  if(step===22)elapsed=performance.now()-started
@@ -278,6 +290,7 @@ function describe(a){
  $('prompt').textContent='다른 곳을 짚어 비교해 보세요.'
 }
 function showHint(){
+ if(scopeHaze()){say('화면 오른쪽 위의 렌즈 닦기로 얼룩을 먼저 걷어 내세요.',true);return}
  if(step===7&&independent&&!drag&&inside&&!revision){surveyGuide();return}
  if(drag||lockedJaw||!inside||revision||!tipMessage)return
  hintCount++;logAction("hint")

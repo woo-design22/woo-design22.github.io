@@ -511,13 +511,14 @@ function indirectLight(){
 // Overscan leaves enough source pixels for the edge of the distorted lens.
 // Use the same factor for the projection, sampling, labels and hit tests.
 const scopeOverscan=.957
-const screenUniforms={nearSize:uni(new T.Vector2()),nearImage:uni(nearTarget.texture),transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
+const screenUniforms={scopeDirt:uni(lens.uDetail.value),occlusionState:uni(V()),nearSize:uni(new T.Vector2()),nearImage:uni(nearTarget.texture),transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
   pixel:uni(new T.Vector2()),ratio:uni(1),focusZ:uni(10),lensMode:uni(1),clock:uni(0),quality:uni(1)}
 const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:false,depthTest:false,
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
  varying vec2 v;
- uniform sampler2D colorImage,depthImage,transport,nearImage;
+ uniform sampler2D colorImage,depthImage,transport,nearImage,scopeDirt;
+ uniform vec3 occlusionState;
  uniform vec2 nearSize;
  uniform float diffuseLight;
  uniform vec2 pixel;
@@ -538,6 +539,58 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
        mass+=weight;
     }
     return k/mass;
+ }
+ // An optical obstruction is bound to the lens plane, never the anatomy.
+ // Channel x: condensate. y: local smudge. z: camera temporarily unavailable.
+ vec3 lensFilm(vec3 direct,vec2 xy,vec2 pos){
+    vec2 lensXY=xy*vec2(min(ratio,1.82),max(1.,1./ratio));
+    vec2 uv=lensXY*.375+vec2(.423,.623);
+    vec4 m=texture2D(scopeDirt,uv);
+    vec4 salt=texture2D(scopeDirt,uv*4.42+.28);
+    vec2 a=lensXY+vec2(.067,-.071)+.123*(m.ra-.48);
+    float fog=occlusionState.x;
+    float smear=occlusionState.y;
+    vec2 local=a-vec2(.039,.069);
+    float stain=1.-smoothstep(.15,.52,length(local*vec2(1.11,1.53))+.132*(salt.r-.5));
+    float mist=fog*clamp(.28+.65*m.r+.27*salt.a+.28*exp(-dot(a,a)*5.)-.45*smoothstep(.42,1.2,length(a)),.0,1.);
+    float film=clamp(mist+smear*(.064+.92*stain),0.,1.);
+    // Irregular microlenses with a bright rim and refracted interior.
+    vec2 grad=vec2(0.);
+    float lensDrop=0.,sparkle=0.;
+    for(int layer=0;layer<2;layer++){
+       float size=layer==0?4.39:17.4;
+       vec2 shifted=mat2(.9135,.4068,-.4068,.9135)*lensXY;
+       vec2 cell=shifted*size+vec2(.73,.54)+.143*vec2(sin(shifted.y*9.132),cos(shifted.x*14.133));
+       vec2 id=floor(cell);
+       vec4 hsh=fract(id.xyxy*vec4(.11369,.1031,.1099,.1237)+vec4(.83,.19,.341,.451));
+       hsh+=dot(hsh,hsh.wzxy+33.33);
+       vec4 rn=fract((hsh.xxyz+hsh.yzzw)*hsh.zywx);
+       float radius=.018+.187*rn.a*rn.a+.055*rn.r;
+       vec2 within=(fract(cell)-.5+.499*(rn.rg-.5))*vec2(.94+.25*rn.a,.83+.182*rn.g);
+       float dist=length(within)/radius;
+       float power=smoothstep(.31,.74,rn.b)*(layer==0?.849:.454);
+       float hit=(1.-smoothstep(.74,1.,dist))*power;
+       grad+=within*hit*(layer==0?1.:.34);
+       lensDrop+=hit;
+       sparkle+=power*exp(-pow(abs(dist-.81)*7.,2.))*(.047+.61*smoothstep(.008,.139,within.y-.74*within.x));
+       sparkle+=hit*exp(-dot(within+vec2(.038,-.046),within+vec2(.038,-.046))*2300.);
+    }
+    vec2 offset=(grad*.185+.015*(m.rg-.47))*film;
+    offset.x/=ratio;
+    vec2 dt=(.0019+.0157*film)*vec2(1./ratio,1.);
+    vec2 center=pos+offset;
+    vec3 haze=vec3(0.);
+    for(int j=0;j<12;j++){
+       float k=float(j),phi=2.39996*k;
+       haze+=texture2D(colorImage,center+dt*sqrt(k*.175+.016)*vec2(cos(phi),sin(phi))).rgb;
+    }
+    haze/=12.;
+    vec3 clearDrop=texture2D(colorImage,center+offset).rgb;
+    vec3 soft=mix(haze,clearDrop,.65*lensDrop);
+    vec3 scattered=mix(soft,vec3(.803,.797,.77),fog*mist*(.38+.18*m.a+.096*salt.r));
+    scattered=mix(scattered,vec3(.314,.079,.062)+.28*soft,smear*stain*(.58+.33*m.g));
+    vec3 value=mix(direct,scattered,smoothstep(.017,.853,film));
+    return value+vec3(1.,.968,.914)*sparkle*film*(.51+.43*dot(haze,vec3(.32,.51,.17)));
  }
  vec3 sampleLens(vec2 p,vec2 dt){
     vec3 c=texture2D(colorImage,p).rgb;
@@ -569,6 +622,8 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
     c*=1.-vec3(.64,.79,.84)*ao;
     c.r=mix(c.r,texture2D(colorImage,pos+xy*pixel*.89).r,rim*.43);
     c.b=mix(c.b,texture2D(colorImage,pos-xy*pixel*.86).b,rim*.44);
+    if(lensMode>.5&&occlusionState.x+occlusionState.y>.001)c=lensFilm(c,xy,pos);
+    if(occlusionState.z>.001)c*=1.-smoothstep(.0,.86,occlusionState.z*(1.+rad*.77));
     float fall=1.-.163*rad-.083*rad*rad;
     float crop=1.-smoothstep(1.20,1.43,rad);
     c*=mix(1.-.12*rad,fall*crop,lensMode);

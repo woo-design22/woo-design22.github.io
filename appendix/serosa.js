@@ -148,11 +148,11 @@ const serosalDetailGLSL=`
 
 // Loose omental borders are projected over the resting surfaces, then
 // relaxed into folds. The height approximation is only used for the apron.
-function omentalEdges(parent){
+function drapeSupport(members){
  const w=180,h=144,size=12,ceiling=new Float32Array(w*h).fill(-2)
- const clampPixel=(x,n)=>max(0,min(n-1,x))
- for(const obj of parent.children){
-   if(!obj.isMesh||!['bowel','ileum','cecum','fat'].includes(obj.name))continue
+ const clampPixel=(x,n)=>max(0,min(n-1.0001,x))
+ for(const obj of members){
+   if(!obj.isMesh||!['bowel','ileum','cecum','fat','appendix','meso'].includes(obj.name))continue
    const p=obj.geometry.attributes.position
    for(let i=0;i<p.count;i++){
       let x=Math.round(p.getX(i)*size+w*.5),y=Math.round(p.getY(i)*size+h*.5)
@@ -174,6 +174,10 @@ function omentalEdges(parent){
     let a=floor(x),b=floor(y),i=a+b*w
     return mix(mix(ceiling[i],ceiling[i+1],x-a),mix(ceiling[i+w],ceiling[i+w+1],x-a),y-b)
  }
+ return elevation
+}
+function omentalEdges(parent){
+ const elevation=drapeSupport(parent.children)
  const gauze=tissueMat(6,[.997,1.003,.91],.816,loopsMap)
  gauze.transparent=true;gauze.forceSinglePass=true;gauze.depthWrite=true
  const fringe=[]

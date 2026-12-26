@@ -1,5 +1,5 @@
 'use strict'
-const needed={4:0,5:0,6:0,8:3,9:1,9.5:6,10:2,12:4,13:2,14:5,15:0}
+const needed={3.5:1,4:0,5:0,6:0,8:3,9:1,9.5:6,10:2,12:4,13:2,14:5,15:0}
 let requestHover=null,spaceDown=false,pendingTap=null
 function mode(v){
  picker(false)
@@ -37,6 +37,8 @@ function magnify(d){
 }
 function inform(reason,a){
  const feedback={
+    apron:'장을 가린 노란 지방막의 아래쪽 가장자리를 잡아 보세요.',
+    obscured:'시야가 가렸습니다. 도구를 멈추고 렌즈를 확인하세요.',
     collision:'두 기구가 서로 걸립니다. 위치를 바꾸거나 견인을 다시 잡으세요.',
     outside:'복강경 시야 안으로 기구를 옮기세요.',instrument:'이 단계에 맞는 기구를 다시 고르세요.',
     edge:'충수 벽을 피해 노란 간막의 오른쪽 가장자리를 잡으세요.',
@@ -55,7 +57,7 @@ function aimAt(e,good=false){
  $('aim').classList.toggle('lock',good)
 }
 function hoverTool(e){
- if(!e||lockedJaw||drag||look||!inside||revision||!(step in needed))return
+ if(scopeHaze()||!e||lockedJaw||drag||look||!inside||revision||!(step in needed))return
  const a=contact(e)
  if(!a){hideAim();return}
  aimAt(e)
@@ -131,12 +133,18 @@ function engageSurface(e){
  if(revision){if(a)describe(a);return}
  if(independent&&step===7){surveyPick(a);return}
  if(!(step in needed))return
+ if(scopeHaze()){
+   logAction('obscured-contact',{cause:scopeAccess.haze})
+   say(scopeAccess.cleaning?'렌즈를 닦고 있습니다.':'시야가 불분명해 기구를 멈췄습니다. 렌즈를 확인하세요.')
+   return
+ }
  if(activity)activity.touched++
  const reason=placement(a)
  if(a)aimAt(e,!reason)
  if(reason){if(tool&&a)approach(tool,a.q,angle);inform(reason,a);return}
  say('');$('marker').hidden=true;marker=null
  if(!tool){selectResult(a);return}
+ if(step===3.5){beginApron(e,a);return}
  startHold(e,a)
 }
 function moveAction(e){
@@ -155,6 +163,7 @@ function moveAction(e){
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  const r=canvas.getBoundingClientRect()
  drag.lastX=e.clientX;drag.lastY=e.clientY
+ if(drag.apron){adjustApron(dx,dy,r);return}
  if(drag.bench){moveBench(e);return}
  if(drag.spread){spreadPlane(e,dx,dy,r);return}
  if(drag.retract){
@@ -199,7 +208,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerleave=()=>{if(!drag){requestHover=null;hideAim()}}
 function updateHold(t){
- if(!drag||drag.pivot||drag.retract||drag.retrieve||drag.orbit||drag.bench||drag.spread)return
+ if(!drag||drag.apron||drag.pivot||drag.retract||drag.retrieve||drag.orbit||drag.bench||drag.spread)return
  drag.p=sat((t-drag.start)/drag.hold)
  progress(drag.p)
  if(activePose)activePose.pressure=drag.p
@@ -215,6 +224,7 @@ function cancel(){
  pendingTap=null
  if(!drag){hideAim();return}
  if(drag.bench){dropBench();return}
+ if(drag.apron)dropApron(false)
  if(drag.spread){opening=0;anteriorWall()}
  if(drag.retract){
    model?.release()
@@ -252,6 +262,7 @@ canvas.onpointerup=e=>{
  if(drag.bench){dropBench();return}
  moveAction(e)
  if(!drag)return
+ if(drag.apron){dropApron(true);return}
  if(!drag.retract&&!drag.retrieve)updateHold(performance.now())
  if(!drag)return
  if(drag.p>=1)finish()
@@ -273,6 +284,7 @@ window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase()
  if(portKey(k,e.repeat)){e.preventDefault();return}
  if(drag||e.repeat)return
+ if(k==='c'&&scopeHaze())cleanScope()
  if(k==='f')focusView()
  if(k==='r')homeCamera()
  if(k==='h')showHint()

@@ -123,6 +123,13 @@ function network(type){
    paint([[.409,.68],[.3,.52],[.22,.38],[.17,.06]],9,'#0000ff',.95)
    paint([[.415,.64],[.33,.46],[.23,.23],[.192,.05]],8,'#ff0000')
    fork(.54,.59,.3,.284,4,'#ff0000',2)
+ }else if(type===4){
+   // Branching fat-pad vessels in a separate UV field from the colon.
+   for(const [x,y,theta,extent,r] of [[.12,-.055,1.32,.512,7.2],[.46,-.039,1.59,.43,8.2],[.79,-.036,1.34,.476,6.6]]){
+      fork(x,y,theta,extent,r,'#ee0000',4)
+      fork(x+.014,y,theta+.086,extent*.91,r*.77,'#0100da',3)
+   }
+   for(let j=0;j<16;j++)fork(.031+rng()*.91,rng()*.41,1.46+.68*(rng()-.5),.213+.171*rng(),2.13+rng()*1.59,j%3?'#ff0000':'#0000ff',3)
  }else if(type===3){
    const trunk=[[.07,.71],[.21,.684],[.343,.659],[.439,.67],[.59,.641],[.706,.669],[.828,.624],[.938,.606]]
    paint(trunk,7.26,'#cc1300',.87)

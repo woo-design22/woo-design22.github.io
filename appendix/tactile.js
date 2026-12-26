@@ -27,7 +27,7 @@ function clearBench(){
   left.visible=false
 }
 function benchPanel(){
-   $('caption').textContent='LAP   /   DYNAMICS'
+   displayTask()
    $('phase').textContent='기구 실험'
    $('title').textContent='집게와 조직 반응'
    $('chart').textContent='모형의 충수나 충수간막을 잡아 여러 방향으로 당긴 뒤 놓아 보세요. 화면의 변화량은 인체에 가한 힘이나 손상 정도를 뜻하지 않습니다.'
@@ -48,7 +48,7 @@ function benchPanel(){
    $('tag').textContent='충수 또는 간막 위에서 드래그'
    $('toolTip').textContent='자유 변형 모형입니다. 환자에게 적용할 수 있는 조작법이나 안전 범위를 제시하지 않습니다.'
    if(pivot){
-     $('caption').textContent='LAP   /   PORT'
+     displayTask()
      $('title').textContent='포트와 집게 조작'
      $('chart').textContent='손잡이를 움직이면 포트 안쪽 집게 끝은 반대 방향으로 갑니다. 기구 축을 따라 처음 닿는 표면까지만 전진합니다.'
      $('prompt').textContent='드래그로 방향을 맞추고 전진해 보세요. 표면에 닿으면 잡기를 누릅니다. 당겨 본 뒤 놓으세요.'

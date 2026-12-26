@@ -1,4 +1,4 @@
-@font-face{font-family:OR;src:url(LapInterface.woff2) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
+@font-face{font-family:OR;src:url(LapInterface.woff2?v=2.4.0) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
 :root{color-scheme:dark;--mint:#65e4c5;--dark:#070e13;--panel:#101c24;--line:#263740;--dim:#96abb7;--header:58px;--foot:33px;--pad:clamp(17px,1.63vw,31px);--mono:"Consolas",monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -510,3 +510,49 @@ body.wide-view:not(.latched) #widePrompt:not(:empty){display:block;padding:7px 1
  .intro #glass{background:linear-gradient(180deg,#03101817 10%,#03101875 63%,#020c14ba)}
  #heroCode{color:#a6fae6}
 }
+
+/* Keep the task beside the operative field even when the chart is collapsed. */
+#view #caption{display:flex;align-items:center;gap:9px;font:620 14px/1.32 OR,"Malgun Gothic",sans-serif;letter-spacing:-.025em;color:#a8f6df;max-width:calc(100% - 153px);padding:8px 12px;background:#07141ddd;border:1px solid #c1f6f139;border-radius:8px;text-shadow:0 1px 4px #01070d;z-index:2}
+#caption strong{border-left:1px solid #86b5ad75;padding-left:10px;color:#fff;letter-spacing:-.02em;font-weight:675}
+#caption:before{flex:0 0 auto}
+#view #caption:after,#scopeLabel:empty{display:none}
+#view #wipeLens{top:66px;right:18px;min-height:44px;z-index:4;line-height:1.1;color:#ebfffa;border:1px solid #8bf5d4ba;background:#0b2928ed;font-size:14px;font-weight:665}
+#wipeLens:disabled{opacity:.82}
+#wipeLens svg{color:#7aebd0}
+#brief{margin-top:15px;padding:13px 15px;background:#092429;border-left:3px solid var(--mint);border-radius:5px;display:grid;gap:4px;line-height:1.52;font-size:15px}
+#brief strong{font-size:13px;color:var(--mint)}
+#heroCode{font-family:OR,"Malgun Gothic",sans-serif;letter-spacing:.022em}
+#beginCase{display:inline-flex;padding:11px 15px;font-size:15px}
+#beginCase svg{width:17px;height:17px}
+#prompt:focus{outline:none}
+#prompt.reading{padding:10px 13px;color:#c8fdf1;background:#14332f;border-left:3px solid var(--mint);border-radius:4px}
+@media(max-width:1024px){
+ #heroActions .longLabel{display:none}
+}
+@media(max-width:800px),(pointer:coarse),(max-height:540px){
+ #view #caption{font-size:12px;gap:7px;left:10px;top:10px;padding:6px 9px;max-width:calc(100% - 115px);border-radius:6px}
+ #view #caption strong{padding-left:7px}
+ #view #wipeLens{top:54px;right:9px;min-height:40px;font-size:13px;padding:8px 10px;gap:5px}
+ #view #wipeLens svg{width:16px}
+ #view #scopeData{gap:7px}
+}
+@container(max-width:476px){
+ #view #caption{max-width:calc(100% - 108px);top:9px;left:9px;padding:6px 8px;gap:6px}
+ #caption:before{display:none}
+ #view #caption strong{padding-left:6px}
+}
+@container(max-width:342px){
+ #view #caption{font-size:11.5px;max-width:calc(100% - 95px)}
+}
+@media(orientation:landscape) and (max-height:348px){
+ .intro #view #caption{font-size:11px;top:6px;padding-block:4px}
+ .intro #heroCode{display:none}
+ #view #wipeLens{min-height:36px}
+}
+
+#jawBar #fireJaw.blocked{background:#493527;color:#ffe0b2;border-color:#c79363}
+
+.visionReview{border:1px solid #33565b;border-radius:7px;background:#0b1921;font-size:14px;line-height:1.53}
+.visionReview summary{color:var(--mint);padding:12px 14px;font-weight:625;cursor:pointer}
+.visionReview p,.visionReview a{display:block;color:#cce3eb;margin:2px 14px 12px}
+.visionReview a{color:var(--mint);text-decoration:none}

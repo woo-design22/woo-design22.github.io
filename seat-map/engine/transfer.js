@@ -153,11 +153,62 @@
     return walkDistance(straightMeters) / speedOf(speedId).mps / 60;
   }
 
+  // 출발역에서 문이 닫힌 뒤부터 목적역에 도착할 때까지. 중간역에서만 정차시간을 더한다.
+  function segmentMinutes(route, dir, pos, end) {
+    var run = route.runSeconds && route.runSeconds[dir];
+    var dwell = route.dwellSeconds && route.dwellSeconds[dir];
+    if (!run || !run[pos]) return route.minutes || 2;
+    return (run[pos] + (pos + 1 < end && dwell ? dwell[pos + 1] || 0 : 0)) / 60;
+  }
+  function rideMinutes(route, dir, start, end) {
+    if (!route.runSeconds) return (end - start) * route.minutes;
+    var m = 0;
+    for (var p = start; p < end; p++) m += segmentMinutes(route, dir, p, end);
+    return Math.round(m * 60) / 60;
+  }
+
+  // 운행일 기준 00~03시는 전날 밤 시간표의 24~27시다. 열차 운행 구간은
+  // [마지막으로 도달할 수 있는 역, 첫차, 막차, 04시부터 시간대별 대기] 순이다.
+  function serviceTime(m) {
+    return m >= 0 && m < 240 ? m + 1440 : m;
+  }
+  function serviceAt(ctx, route, leg) {
+    var lines = ctx.service && ctx.service.lines;
+    var dirs = lines && lines[route.id], days = dirs && dirs[leg.dirIdx];
+    var table = days && days[ctx.dayType === 'saturday' ? 1 : ctx.dayType === 'sunday' ? 2 : 0];
+    var rows = table && table[leg.fromPos];
+    if (!rows) return null;
+    for (var i = 0; i < rows.length; i++) if (rows[i][0] >= leg.toPos) return rows[i];
+    return null;
+  }
+  // 진접선과 과천·안산선을 한 번에 운행하지 않는 구간은 사당에서 열차를 바꾼다.
+  // 토·일에는 남태령까지 가는 열차가 있어 시각표에 직통 기록이 있으면 그대로 둔다.
+  function changeAt(ctx, route, leg) {
+    if (route.id !== 'S4') return -1;
+    var seq = route.stops[leg.dirIdx], boundary = seq.indexOf('불암산'), hub = seq.indexOf('사당');
+    if (hub < 0 || boundary < 0 || leg.fromPos >= hub || leg.toPos <= hub) return -1;
+    if (leg.dirIdx === 0 ? leg.fromPos >= boundary : leg.toPos <= boundary) return -1;
+    var window = serviceAt(ctx, route, leg);
+    if (!window) return hub;
+    var at = serviceTime((ctx.minutes || 0) + (leg.offsetMinutes || 0));
+    return at >= window[1] - 30 && at < window[2] + 1 ? -1 : hub;
+  }
+  function expectedWait(row, minutes, fallback) {
+    if (!row) return fallback;
+    var at = serviceTime(minutes);
+    if (at < row[1]) return row[1] - at <= 30 ? Math.ceil(row[1] - at) : fallback;
+    if (at > row[2]) return fallback;
+    var typical = row[3][Math.floor(at / 60) - 4] || fallback;
+    return Math.max(0, Math.min(typical, Math.floor(row[2] - at)));
+  }
+
   return {
     canonStopName: canonStopName, haversine: haversine, clusterStops: clusterStops,
     isValidTransfer: isValidTransfer, transferCandidates: transferCandidates, hasBacktrack: hasBacktrack,
     directionLabel: directionLabel, directionsOf: directionsOf,
     WALK_SPEEDS: WALK_SPEEDS, WALK_DETOUR: WALK_DETOUR,
-    speedOf: speedOf, walkDistance: walkDistance, walkMinutes: walkMinutes
+    speedOf: speedOf, walkDistance: walkDistance, walkMinutes: walkMinutes,
+    segmentMinutes: segmentMinutes, rideMinutes: rideMinutes,
+    serviceTime: serviceTime, serviceAt: serviceAt, expectedWait: expectedWait, changeAt: changeAt
   };
 });

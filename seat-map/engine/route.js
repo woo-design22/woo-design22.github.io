@@ -34,6 +34,11 @@
   var WALK_ONLY_MAX_MIN = 20;
   var WALK_ONLY_MAX_M = 2500;   // 그래도 아주 먼 것은 계산 전에 걸러 낸다
 
+  // 고속도로 경유 지점은 노선 모양과 거리에만 쓰며 승하차·환승·검색에서 제외한다.
+  function passengerStop(n) {
+    return n && !n._hole && !/(?:미정차|무정차|비정차|가상정류|[（(]가상[)）]|[（(]통과[)）])/.test(n.name);
+  }
+
   // ── 색인 ────────────────────────────────────────────────────────────────
   /* 노드 → 그 노드를 지나는 [노선번호, 방향번호, 몇 번째] 목록.
      한 노선이 같은 노드를 두 번 지날 수 있다(버스 왕복). 그래서 배열이다. */
@@ -46,7 +51,9 @@
       for (d = 0; d < dirs.length; d++) {
         var arr = dirs[d];
         for (p = 0; p < arr.length; p++) {
+          if (graph.routes[i].loop && p >= graph.routes[i].loop) break;
           var n = arr[p];
+          if (!passengerStop(graph.nodes[n])) continue;
           if (!byNode[n]) byNode[n] = [];
           byNode[n].push([i, d, p]);
         }
@@ -180,6 +187,7 @@
   function nearby(nodes, lat, lon, radiusM, limit) {
     var R = radiusM || WALK_RADIUS_M, out = [];
     for (var i = 0; i < nodes.length; i++) {
+      if (!passengerStop(nodes[i])) continue;
       var m = T.haversine({ lat: lat, lon: lon }, nodes[i]);
       if (m <= R) out.push({ node: i, meters: m });
     }
@@ -221,6 +229,7 @@
     var bare = text.replace(/역$/, '');
     var scored = [];
     for (var i = 0; i < graph.nodes.length; i++) {
+      if (!passengerStop(graph.nodes[i])) continue;
       var nm = graph.nodes[i].name.replace(/\s+/g, '');
       var nb = nm.replace(/역$/, '');
       /* ★ 「역」이 붙고 안 붙고는 차이로 치지 않는다 (D-106) ★
@@ -229,7 +238,8 @@
          밀어냈고, 그 바람에 서울 경로가 통째로 안 나왔다. 사람이 「월곡」이라고 칠 때
          찾는 것은 대개 그 역이다. 그래서 둘을 같은 등급으로 놓고, 뒤의 두 가지로 가른다. */
       var s;
-      if (nm === text || nb === bare) s = 0;
+      if (nm === text || nb === bare || (bare === '서구청' && nb === '서해구청')
+          || (bare === '총신대입구' && nb === '이수') || (bare === '이수' && nb === '총신대입구')) s = 0;
       else if (nm.indexOf(text) === 0 || nb.indexOf(bare) === 0) s = 1;
       else if (nm.indexOf(text) >= 0) s = 2;
       else continue;
@@ -253,6 +263,43 @@
   // ── 한 번 타서 닿는 곳 ──────────────────────────────────────────────────
   /* start 노드에서 노선 하나를 타고 갈 수 있는 하류 노드들.
      같은 노선을 두 번 세지 않고(사양서 6.2-①), 몇 정거장인지도 같이 준다. */
+  function validSpan(route, dir, start, end) {
+    if (route.loop && (start >= route.loop || end - start > Math.ceil(route.loop / 2))) return false;
+    if (route.throughOnly && !route.throughOnly[dir].some(function (pair) {
+      return start < pair[0] && end > pair[1];
+    })) return false;
+    if (route.branchFrom) {
+      var names = route.stops[dir], branch = names.indexOf(route.branchFrom);
+      if (route.line === '5' && (dir === 0 ? end <= branch : start >= branch)) return false;
+      if (route.line === '1' && (dir === 0 ? start >= branch : end <= branch)) return false;
+    }
+    if (route.loopEnd && dir === 0 && start === 0 && end >= route.loopEnd) return false;
+    return true;
+  }
+  function headsign(idx, route, dir, start, end) {
+    var arr = route.dirs[dir];
+    if (route.id === 'S4') {
+      var seq = route.stops[dir];
+      if (dir === 0 && start < seq.indexOf('불암산')) return end <= seq.indexOf('사당') ? '사당 방면' : '남태령 방면';
+      if (dir === 1 && start <= seq.indexOf('남태령') && end <= seq.indexOf('불암산')) return '불암산 방면';
+    }
+    if (route.id === 'S1-인천직통') {
+      if (dir === 0 && end <= route.stops[dir].indexOf('구로')) return '구로·인천 방면';
+      if (dir === 1 && end <= route.stops[dir].indexOf('청량리')) return '청량리·연천 방면';
+    }
+    if (route.id === 'S7' && route.stops) {
+      if (dir === 1 && end !== arr.length - 1) return '도봉산·장암 방면';
+      if (dir === 0 && end <= route.stops[dir].indexOf('온수')) return '온수·석남 방면';
+    }
+    if (route.id === 'S5' && dir === 0 && end <= route.stops[dir].indexOf('강동'))
+      return '하남검단산·마천 방면';
+    if (route.loop) return idx.nodes[arr[start + 1]].name + ' 방면';
+    if (route.loopEnd && dir === 1)
+      return start >= route.stops[dir].indexOf('응암') ? idx.nodes[arr[start + 1]].name + ' 방면' : '응암순환 방면';
+    if (route.loopEnd && dir === 0 && start < route.loopEnd)
+      return idx.nodes[arr[start + 1]].name + ' 방면';
+    return idx.nodes[arr[arr.length - 1]].name + ' 방면';
+  }
   function ridesFrom(idx, node, excludeRouteId) {
     var at = idx.byNode[node];
     if (!at) return [];
@@ -264,8 +311,9 @@
       var arr = route.dirs[di];
       var seen = {};
       for (var p = pos + 1; p < arr.length && p - pos <= MAX_RIDE_STOPS; p++) {
+        if (!validSpan(route, di, pos, p)) continue;
         var to = arr[p];
-        if (to === node || seen[to]) continue;      // 제자리·같은 노드 재방문 제외
+        if (to === node || seen[to] || !passengerStop(idx.nodes[to])) continue;
         seen[to] = 1;
         out.push({ routeIdx: ri, dirIdx: di, fromPos: pos, toPos: p, from: node, to: to,
                    stops: p - pos });
@@ -287,7 +335,9 @@
         // 뒤에서부터 훑으며 「이 뒤에 도착지가 있는 가장 가까운 자리」를 들고 간다
         var nextDest = -1;
         for (var p = arr.length - 1; p >= 0; p--) {
-          if (nextDest >= 0 && nextDest - p <= MAX_RIDE_STOPS) {
+          if (!passengerStop(idx.nodes[arr[p]])) continue;
+          if (nextDest >= 0 && nextDest - p <= MAX_RIDE_STOPS && arr[p] !== arr[nextDest]
+              && validSpan(idx.routes[ri], di, p, nextDest)) {
             var n = arr[p];
             if (!reach[n]) reach[n] = [];
             reach[n].push({ routeIdx: ri, dirIdx: di, fromPos: p, toPos: nextDest,
@@ -315,12 +365,40 @@
     var journeys = [];
     var back = backOne(idx, destSet);
 
+    // 역 구간별로 따로 만든 1호선 자료가 이미 존재하는 직통 경로의 가짜 환승을 만들지 않게 한다.
+    function lineOne(r) {
+      return r.kind === 'subway' && (r.line === '1' || r.id === 'SX-경원선' || r.id === 'SX-경인선');
+    }
+    function avoidSplit(a, b) {
+      if (!lineOne(idx.routes[a.routeIdx]) || !lineOne(idx.routes[b.routeIdx])) return false;
+      return (idx.byNode[a.from] || []).some(function (at) {
+        var r = idx.routes[at[0]], di = at[1], p = at[2];
+        if (!lineOne(r)) return false;
+        var to = r.dirs[di].indexOf(b.to,p+1);
+        if (to < 0 || !validSpan(r,di,p,to)) return false;
+        var row = T.serviceAt(opt,r,{dirIdx:di,fromPos:p,toPos:to});
+        return !row || opt.minutes == null || (opt.minutes >= row[1]-30 && opt.minutes <= row[2]);
+      });
+    }
     function add(legs) {
       if (legs.length - 1 > maxT) return;
+      for (var n = 1; n < legs.length; n++) if (avoidSplit(legs[n-1],legs[n])) return;
       if (T.hasBacktrack(legs.map(function (l) {
         return { routeId: idx.routes[l.routeIdx].id, fromSeq: l.fromPos, toSeq: l.toPos };
       }))) return;                                   // 버그 ①: 같은 노선 재승차 = 되돌아감
-      journeys.push(legs);
+      var result = [];
+      for (var t = 0; t < legs.length; t++) {
+        var leg = legs[t], route = idx.routes[leg.routeIdx];
+        var cut = T.changeAt(opt, route, leg);
+        if (cut < 0) result.push(leg);
+        else {
+          var node = route.dirs[leg.dirIdx][cut];
+          result.push(Object.assign({},leg,{toPos:cut,to:node,stops:cut-leg.fromPos}));
+          result.push(Object.assign({},leg,{fromPos:cut,from:node,stops:leg.toPos-cut,
+                                            walkFromPrev:0, samePlatform:true}));
+        }
+      }
+      if (result.length - 1 <= maxT) journeys.push(result);
     }
 
     // 0회 환승 — 출발 노드에서 바로 도착 노드까지
@@ -335,7 +413,7 @@
 
     // 1회 환승 — 첫 구간의 끝에서 도착지로 가는 차가 있으면
     var seenPair = Object.create(null);
-    for (i = 0; i < firstLegs.length && journeys.length < 400; i++) {
+    for (i = 0; maxT >= 1 && i < firstLegs.length && journeys.length < 400; i++) {
       var a = firstLegs[i];
       var opts = hopsAt(idx, a.to, back);       // 같은 노드 + 근처 도보 (D-90)
       if (!opts.length) continue;
@@ -441,10 +519,10 @@
       var wait = route.headwayMin
         ? Math.max(2, Math.round(route.headwayMin / 2))
         : (WAIT_MIN[route.kind] === undefined ? 5 : WAIT_MIN[route.kind]);
-      var ride = l.stops * route.minutes;
+      var ride = T.rideMinutes(route, l.dirIdx, l.fromPos, l.toPos);
       /* 환승 도보 (D-90): 같은 역 안이면 기본 5분, 근처 정류장으로 걸어 가면 그 거리로 잰다
          (역을 빠져나오는 시간이 있으므로 기본값보다 짧아지지는 않는다). */
-      if (i > 0) {
+      if (i > 0 && !l.samePlatform) {
         var tw = l.walkFromPrev
           ? Math.max(TRANSFER_WALK_MIN, T.walkMinutes(l.walkFromPrev, speed))
           : TRANSFER_WALK_MIN;
@@ -463,9 +541,11 @@
         fromNode: l.from, toNode: l.to,
         fromName: idx.nodes[l.from].name, toName: idx.nodes[l.to].name,
         // 방향 라벨은 배열 끝에서 파생한다 — 저장하면 뒤집힌다(사양서 6.2-④)
-        headsign: idx.nodes[route.dirs[l.dirIdx][route.dirs[l.dirIdx].length - 1]].name + ' 방면',
-        stops: l.stops, rideMinutes: ride, waitMinutes: wait, offsetMinutes: offset,
-        walkFromPrev: l.walkFromPrev || 0
+        headsign: headsign(idx, route, l.dirIdx, l.fromPos, l.toPos),
+        stops: l.stops, stationCount: route.dirs[l.dirIdx].slice(l.fromPos+1,l.toPos+1)
+          .filter(function(n){return passengerStop(idx.nodes[n]);}).length,
+        rideMinutes: ride, waitMinutes: wait, offsetMinutes: offset,
+        walkFromPrev: l.walkFromPrev || 0, samePlatform: !!l.samePlatform
       });
     }
     total += T.walkMinutes(endWalkM, speed);
@@ -483,12 +563,41 @@
   /* loadFor(leg, ctx) 가 그 구간의 재차인원을 준다. 엔진은 자료를 모른다 —
      지하철은 혼잡도, 버스는 승하차 OD 로 앱이 만들어 넣는다.
      돌려주는 값이 null 이면 그 구간은 「모름」으로 두고 정직하게 표시한다. */
+  // 7호선 석남행 등 목적지까지 가는 차량의 배차만 대기 시간에 반영한다.
+  // 재평가와 경유 조합에서 앞 대기가 두 번 더해지지 않게 원래 기준을 보관한다.
+  function retime(journey, ctx) {
+    if (!ctx.service || !ctx.graph) return;
+    var delta = 0;
+    if (journey.baseTotal == null) journey.baseTotal = journey.totalMinutes;
+    journey.legs.forEach(function (leg) {
+      if (leg.baseOffset == null) leg.baseOffset = leg.offsetMinutes || 0;
+      if (leg.baseWait == null) leg.baseWait = leg.waitMinutes || 0;
+      var route = ctx.graph.routes[leg.routeIdx];
+      var row = route.kind === 'subway' && T.serviceAt(ctx, route, leg);
+      var arrive = (ctx.minutes || 0) + leg.baseOffset - leg.baseWait + delta;
+      leg.waitMinutes = T.expectedWait(row, arrive, leg.baseWait);
+      leg.scheduledWait = !!row;
+      delta += leg.waitMinutes - leg.baseWait;
+      leg.offsetMinutes = leg.baseOffset + delta;
+    });
+    journey.totalMinutes = journey.baseTotal + delta;
+  }
   function evaluate(journey, ctx) {
     if (journey.walkOnly) return journey;      // 걸어가는 길엔 탈 차가 없다
+    retime(journey, ctx);
+    journey.notRunning = false;
     var standing = 0, known = 0, total = 0, i;
     var legs = journey.legs;
     for (i = 0; i < legs.length; i++) {
       var leg = legs[i];
+      leg.notRunning = false;
+      leg.unknown = false;
+      leg.kindAverage = leg.estimated = leg.reserved = false;
+      leg.why = leg.direction = leg.boardMinutes = null;
+      leg.seatAtStops = leg.seatAtMinutes = leg.emptySeats = leg.pSeatedTime = null;
+      leg.seatText = leg.profile = leg.outOfRange = leg.estimateWhy = null;
+      leg.bestOffAt = leg.seatAtName = null;
+      leg.pLaterCond = 0;
       var veh = M.VEHICLES[leg.vehicle];
       var info = ctx.loadFor ? ctx.loadFor(leg, ctx) : null;
       total += leg.rideMinutes;
@@ -571,6 +680,8 @@
          사유(why)도 함께 보낸다: 버스의 「하루 평균」과 부산의 「승하차에서 되짚음」은
          같은 「추정」이 아니라서 한 문구로 뭉뚱그리면 안 된다. */
       leg.estimated = !!info.estimated;
+      leg.profile = info.profile || null;
+      leg.kindAverage = !!info.kindAverage;
       leg.why = info.why || '';
       standing += r.standingMinutes;
     }
@@ -648,20 +759,22 @@
     var out = [], bestAt = Object.create(null);
     for (var ri = 0; ri < idx.routes.length; ri++) {
       var route = idx.routes[ri];
+      if (route.reserved) continue;
       for (var di = 0; di < route.dirs.length; di++) {
         var arr = route.dirs[di];
         // 뒤에서부터 훑으며 「이 뒤에 목적지가 있는 가장 가까운 자리」를 들고 간다
         var nextDest = -1;
         for (var p = arr.length - 1; p >= 0; p--) {
+          if (!passengerStop(idx.nodes[arr[p]])) continue;
           if (destSet[arr[p]]) { nextDest = p; continue; }
-          if (nextDest < 0 || nextDest - p > maxStops) continue;
+          if (nextDest < 0 || nextDest - p > maxStops || !validSpan(route, di, p, nextDest)) continue;
           var node = arr[p];
           var leg = { routeIdx: ri, dirIdx: di, fromPos: p, toPos: nextDest,
                       from: node, to: arr[nextDest], stops: nextDest - p,
                       kind: route.kind, vehicle: route.vehicle,
-                      rideMinutes: (nextDest - p) * route.minutes, offsetMinutes: 0 };
+                      rideMinutes: T.rideMinutes(route, di, p, nextDest), offsetMinutes: 0 };
           var info = opt.loadFor ? opt.loadFor(leg) : null;
-          if (!info || info.notRunning || !info.segments || !info.segments.length) continue;
+          if (!info || info.notRunning || info.kindAverage || !info.segments || !info.segments.length) continue;
           var r = M.ride({ vehicle: route.vehicle, alpha: opt.alpha,
                            segments: info.segments, freeSeats: info.freeSeats,
                            seatBase: info.seatBase, loadSigma: info.loadSigma });
@@ -676,7 +789,7 @@
           var veh = M.VEHICLES[route.vehicle];
           var item = {
             routeId: route.id, routeName: route.name, kind: route.kind, dirIdx: di,
-            headsign: nodes[arr[arr.length - 1]].name + ' 방면',
+            headsign: headsign(idx, route, di, p, nextDest),
             direction: leg.direction || null,
             boardNode: node, boardName: nodes[node].name,
             arriveName: nodes[arr[nextDest]].name,
@@ -725,7 +838,7 @@
         var leg = { routeIdx: ri, dirIdx: di, fromPos: pos, toPos: far,
                     from: node, to: arr[far], stops: far - pos,
                     kind: route.kind, vehicle: route.vehicle,
-                    rideMinutes: (far - pos) * route.minutes,
+                    rideMinutes: T.rideMinutes(route, di, pos, far),
                     offsetMinutes: T.walkMinutes(meters, opt.walkSpeed) };
         var info = opt.loadFor ? opt.loadFor(leg) : null;
         if (!info || info.notRunning || !info.segments || !info.segments.length) continue;
@@ -741,7 +854,7 @@
         out.push({
           routeId: route.id, routeName: route.name, kind: route.kind, dirIdx: di,
           direction: leg.direction || null,
-          headsign: idx.nodes[arr[arr.length - 1]].name + ' 방면',
+          headsign: headsign(idx, route, di, pos, far),
           boardNode: node, boardName: idx.nodes[node].name,
           walkMeters: meters, walkMinutes: T.walkMinutes(meters, opt.walkSpeed),
           pBoard: r.pBoard, pLater: Math.max(0, r.pSeated - r.pBoard),
@@ -773,16 +886,18 @@
     var ok = (parts || []).filter(Boolean);
     if (!ok.length) return null;
     if (ok.length === 1) return ok[0];
-    var legs = [], total = 0, walk = 0, standing = 0, ride = 0, later = 0, i;
+    var legs = [], total = 0, base = 0, walk = 0, standing = 0, ride = 0, later = 0, i;
     for (i = 0; i < ok.length; i++) {
       var p = ok[i];
       for (var k = 0; k < p.legs.length; k++) {
-        var leg = p.legs[k];
+        var leg = Object.assign({}, p.legs[k], { partIndex: i });
         if (k === 0 && i > 0) leg.afterVia = true;      // 경유지에서 다시 타는 구간
         // 앞 구간에 쓴 시간만큼 뒤로 민다 — 뒤 구간은 그만큼 늦게 탄다
         leg.offsetMinutes = (leg.offsetMinutes || 0) + total;
+        leg.baseOffset = (p.legs[k].baseOffset == null ? p.legs[k].offsetMinutes || 0 : p.legs[k].baseOffset) + base;
         legs.push(leg);
       }
+      base += p.baseTotal == null ? p.totalMinutes : p.baseTotal;
       total += p.totalMinutes; walk += p.walkMinutes;
       standing += p.standingMinutes; ride += p.rideMinutes || 0;
       later += (p.pLater || 0) * (p.rideMinutes || 0);
@@ -794,7 +909,7 @@
     }
     var out = {
       legs: legs, parts: ok, via: true,
-      transfers: ok.reduce(function (a, p) { return a + p.transfers; }, 0),
+      transfers: Math.max(0, legs.length - 1), baseTotal: base,
       totalMinutes: total, walkMinutes: walk, rideMinutes: ride,
       standingMinutes: standing,
       startWalkMeters: ok[0].startWalkMeters, endWalkMeters: ok[ok.length - 1].endWalkMeters,
@@ -803,6 +918,18 @@
       pLater: ride > 0 ? later / ride : 0,
       notRunning: ok.some(function (p) { return p.notRunning; })
     };
+    if (!legs.length) {
+      out.walkOnly = true;
+      out.walkMeters = ok.reduce(function (s, p) { return s + (p.walkMeters || 0); }, 0);
+      out.standingMinutes = out.waitMinutes = out.vehicleStandingMinutes = 0;
+      return out;
+    }
+    if (opt && opt.loadFor) {
+      evaluate(out, opt);
+      // 경유지 체류와 재승차 요건은 알 수 없으므로 통합 환승 할인을 단정하지 않는다.
+      out.fare = null;
+      return out;
+    }
     // 경유지를 이은 것도 여정이다 — 같은 잣대(시간 비율, D-71)
     var rideSum = 0, vehSum = 0, waitSum2 = 0;
     ok.forEach(function (p) {
@@ -823,10 +950,34 @@
     return out;
   }
 
-  /* 구간별 후보 목록들 → 이어 붙인 여정들. 각 구간에서 위 topK 개만 쓴다
-     (전부 조합하면 구간 셋에 1,000가지가 넘는다). */
-  function combineVia(lists, topK) {
+  // 경유지에 실제로 도착하는 시각으로 다음 구간의 모든 후보를 평가한다.
+  // 최종 구간 전에는 덜 서는 길과 빠른 길, 환승이 적은 길을 함께 남긴다.
+  function viaChoices(rows, k) {
+    var best = rank(rows);
+    if (best.length <= k) return best;
+    var choices = best.slice(0, k);
+    var fast = best.slice().sort(function (a, b) { return a.totalMinutes - b.totalMinutes; });
+    var few = fast.slice().sort(function (a, b) { return a.transfers - b.transfers; });
+    [fast[0], few[0]].forEach(function (j) { if (choices.indexOf(j) < 0) choices.push(j); });
+    return choices;
+  }
+  function combineVia(lists, topK, ctx) {
     var K = topK || 3;
+    if (ctx && ctx.loadFor && lists.length) {
+      var rows = lists[0].map(function (j) { return evaluate(j, ctx); });
+      for (var li = 1; li < lists.length; li++) {
+        var prefixes = viaChoices(rows, K), tails = lists[li];
+        rows = [];
+        prefixes.forEach(function (prefix) {
+          var parts = prefix.parts || [prefix];
+          tails.forEach(function (tail) {
+            rows.push(joinJourneys(parts.concat([tail]), ctx));
+          });
+        });
+      }
+      return rows;
+    }
+    // 운행 자료가 없는 외부 호출은 받은 순서대로 K개씩 조합한다.
     var acc = [[]];
     for (var i = 0; i < lists.length; i++) {
       var picks = (lists[i] || []).slice(0, K);
@@ -836,7 +987,7 @@
         for (var b = 0; b < picks.length; b++) next.push(acc[a].concat([picks[b]]));
       acc = next;
     }
-    return acc.map(joinJourneys).filter(Boolean);
+    return acc.map(function (parts) { return joinJourneys(parts, ctx); }).filter(Boolean);
   }
 
   /* 정렬 — 1순위 서서 가는 시간, 동점이면 총 소요시간. 문구도 함께 온다. */
@@ -860,6 +1011,7 @@
   }
 
   function rank(journeys) {
+    journeys.forEach(function (j) { delete j.badge; delete j.appended; });
     var running = journeys.filter(function (j) { return !j.notRunning; });
     if (running.length) journeys = running;
     journeys = prune(journeys);
@@ -901,6 +1053,9 @@
       .slice().sort(function (a, b) { return a.totalMinutes - b.totalMinutes; })
       .slice(0, 5);
     for (var fi = 0; fi < live.length; fi++) appendExtra(live[fi], 'fast');
+    var fewest = sorted.filter(function (j) { return !j.walkOnly && !j.notRunning; })
+      .sort(function (a,b) { return a.transfers-b.transfers || a.totalMinutes-b.totalMinutes; });
+    for (var fj = 0; fj < Math.min(3, fewest.length); fj++) appendExtra(fewest[fj], 'few');
 
     /* ★ 찍은 역의 노선은 맨 위로 (D-91, 사용자 지시) ★
        「서는 시간 가장 짧음」 **바로 다음 자리**에 올린다. 목록 끝에 얹었더니 13~15위라

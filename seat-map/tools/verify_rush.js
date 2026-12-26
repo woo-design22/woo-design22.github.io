@@ -19,6 +19,9 @@ const ROUTES = load(path.join(D, 'graph', 'routes.json'));
 const CONG = load(path.join(D, 'subway', 'congestion.json'));
 const RIDE = load(path.join(D, 'subway', 'ride.json'));
 const CALIB = load(path.join(D, 'bus', 'tdata-calib.json'));
+const SERVICE = load(path.join(D, 'subway', 'service.json'));
+const LOADCAL = load(path.join(D, 'bus', 'load-calib.json'));
+const AVAILABLE = new Set(load(path.join(D, 'bus', 'available.json')).routes);
 const KINDLOAD = load(path.join(D, 'bus', 'kind-load.json'));
 const FIRSTLAST = load(path.join(D, 'subway', 'firstlast.json'));   // 역별 첫·막차(D-112)
 if (!NODES || !ROUTES || !CONG) { console.error('자료가 없다 — pipeline 을 먼저 돌린다'); process.exit(1); }
@@ -37,12 +40,13 @@ const index = R.buildIndex(graph);
 
 const busCache = {};
 function busRouteOf(name) {
+  if (!AVAILABLE.has(name) && !name.startsWith('경기 ')) return null;
   if (name in busCache) return busCache[name];
   const f = path.join(D, 'bus', 'routes', String(name).replace(/[^0-9A-Za-z가-힣_-]/g, '_') + '.json');
   return (busCache[name] = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 }
 function ctxAt(minutes, dayType) {
-  const ctx = { graph, congestion: CONG, ride: RIDE, busCalib: CALIB, kindLoad: KINDLOAD, firstLast: FIRSTLAST, busRouteOf,
+  const ctx = { graph, congestion: CONG, ride: RIDE, busCalib: CALIB, kindLoad: KINDLOAD, firstLast: FIRSTLAST, service: SERVICE, loadCalib: LOADCAL, busRouteOf,
                 minutes, dayType, alpha: M.ALPHA_DEFAULT };
   ctx.loadFor = L.makeLoadFor(ctx);
   return ctx;
@@ -67,7 +71,7 @@ for (let ri = 0; ri < index.routes.length; ri++) {
   for (let di = 0; di < route.dirs.length; di++) {
     const stops = route.stops[di];
     let ranAny = false;
-    for (let p = 0; p + 1 < route.dirs[di].length; p++) {
+    for (let p = 0; p < (route.loop || route.dirs[di].length - 1); p++) {
       const info = ctx8.loadFor(subwayLeg(route, ri, di, p, Math.min(p + 3, route.dirs[di].length - 1)));
       scanned++;
       if (!info) continue;
@@ -107,7 +111,10 @@ for (const [ln, res, cbd] of ANCHORS) {
       const info = ctx8.loadFor(subwayLeg(route, ri, di, p, p + 1));
       if (!info || info.notRunning) continue;
       const item = { load: info.segments[0].load, side: info.direction || '?' };
-      if (s.indexOf(cbd, p + 1) > p) toward = item; else away = item;
+      // 순환선은 양방향 모두 도심역을 지난다. 거리가 짧은 쪽이 도심행이다.
+      const distance = s.indexOf(cbd, p + 1) - p;
+      if (distance > 0 && (!route.loop || distance <= route.loop / 2)) toward = item;
+      else away = item;
     }
   }
   if (!toward || !away) { flag('앵커없음', `${ln} ${res}→${cbd} 짝을 못 만들었다`); continue; }
@@ -127,8 +134,8 @@ function plan(fromName, toName, minutes, dayType) {
   const a = pick(fromName), b = pick(toName);
   if (!a || !b) return null;
   const found = R.search({ graph, index,
-    fromNodes: R.nearbyMixed(graph.nodes, a.lat, a.lon, 900, 12),
-    toNodes: R.nearbyMixed(graph.nodes, b.lat, b.lon, 900, 12),
+    fromNodes: R.nearbyPlus(graph.nodes, a.lat, a.lon, index),
+    toNodes: R.nearbyPlus(graph.nodes, b.lat, b.lon, index),
     maxTransfers: 2, walkSpeed: 'normal' });
   const ctx = ctxAt(minutes, dayType);
   found.forEach(j => R.evaluate(j, ctx));

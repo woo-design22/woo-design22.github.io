@@ -23,6 +23,9 @@ const ROUTES = load(path.join(D, 'graph', 'routes.json'));
 const CONG = load(path.join(D, 'subway', 'congestion.json'));
 const RIDE = load(path.join(D, 'subway', 'ride.json'));
 const CALIB = load(path.join(D, 'bus', 'tdata-calib.json'));
+const SERVICE = load(path.join(D, 'subway', 'service.json'));
+const LOADCAL = load(path.join(D, 'bus', 'load-calib.json'));
+const AVAILABLE = new Set(load(path.join(D, 'bus', 'available.json')).routes);
 const KINDLOAD = load(path.join(D, 'bus', 'kind-load.json'));
 const FIRSTLAST = load(path.join(D, 'subway', 'firstlast.json'));   // 역별 첫·막차(D-112)
 if (!NODES || !ROUTES || !CONG) { console.error('자료가 없다'); process.exit(1); }
@@ -39,12 +42,13 @@ const graph = { nodes: NODES.nodes, routes: ROUTES.routes };
 const index = R.buildIndex(graph);
 const busCache = {};
 function busRouteOf(name) {
+  if (!AVAILABLE.has(name) && !name.startsWith('경기 ')) return null;
   if (name in busCache) return busCache[name];
   const f = path.join(D, 'bus', 'routes', String(name).replace(/[^0-9A-Za-z가-힣_-]/g, '_') + '.json');
   return (busCache[name] = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 }
 function ctxAt(minutes, dayType) {
-  const ctx = { graph, congestion: CONG, ride: RIDE, busCalib: CALIB, kindLoad: KINDLOAD, firstLast: FIRSTLAST, busRouteOf,
+  const ctx = { graph, congestion: CONG, ride: RIDE, busCalib: CALIB, kindLoad: KINDLOAD, firstLast: FIRSTLAST, service: SERVICE, loadCalib: LOADCAL, busRouteOf,
                 minutes, dayType, alpha: M.ALPHA_DEFAULT };
   ctx.loadFor = L.makeLoadFor(ctx);
   return ctx;
@@ -57,8 +61,8 @@ function pick(name) { const h = R.findNodes(graph, name, 5, SEOUL); return h.len
 function planAt(a, b, minutes, dayType) {
   if (!a || !b) return null;
   const found = R.search({ graph, index,
-    fromNodes: R.nearbyMixed(graph.nodes, a.lat, a.lon, 900, 12),
-    toNodes: R.nearbyMixed(graph.nodes, b.lat, b.lon, 900, 12),
+    fromNodes: R.nearbyPlus(graph.nodes, a.lat, a.lon, index),
+    toNodes: R.nearbyPlus(graph.nodes, b.lat, b.lon, index),
     fromPoint: a, toPoint: b,          // 걷기 경로는 이 두 점이 있어야 만들어진다(앱과 동일)
     maxTransfers: 2, walkSpeed: 'normal' });
   const ctx = ctxAt(minutes, dayType);
@@ -96,7 +100,10 @@ for (const [ln, res, cbd] of ANCHORS) {
         vehicle: route.vehicle, rideMinutes: route.minutes || 2, offsetMinutes: 0 });
       if (!info || info.notRunning) continue;
       const item = { load: info.segments[0].load };
-      if (s.indexOf(cbd, p + 1) > p) toward = item; else away = item;
+      // 순환선은 양방향 모두 도심역을 지난다. 거리가 짧은 쪽이 도심행이다.
+      const distance = s.indexOf(cbd, p + 1) - p;
+      if (distance > 0 && (!route.loop || distance <= route.loop / 2)) toward = item;
+      else away = item;
     }
   }
   if (!toward || !away) { flag('A앵커없음', `${ln} ${res}`); continue; }

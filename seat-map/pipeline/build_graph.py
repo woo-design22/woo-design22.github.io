@@ -497,6 +497,12 @@ def load_subway(bus_stops):
     except Exception as _e:
         C.log('    표준데이터 좌표 사전 실패(무시): %s' % _e)
 
+    # 버스 정류소 이름에서 얻은 근사 좌표보다 철도공단 역사 좌표를 우선한다.
+    for station in stations.values():
+        key = (station['line'], station['name'].removesuffix('역'))
+        if key in std_coord:
+            station['lat'], station['lon'] = std_coord[key]
+
     still = []
     for ln, no, nm in pending:
         if (ln, nm) in std_coord:
@@ -722,10 +728,12 @@ def load_subway(bus_stops):
                 # 「서울역」은 떼도 다시 붙여 같아진다.
                 if len(nm2v) > 1 and nm2v.endswith('역'):
                     nm2v = nm2v[:-1]
+                if ln2 == '인천지하철 2호선' and nm2v == '서구청':
+                    nm2v = '서해구청'
                 no2 = str(r[i_no2]).strip()
                 if ln2 in HAVE_LINES:
                     # 1~8호선의 연장 구간(별내·인천 7호선 등)은 이미 있는 역이면 버리고,
-                    # 없는 역만 「N호선(연장)」이라는 딴 노선으로 둔다 — 직결이지만 환승으로 이어진다.
+                    # 새 역은 임시 연장선에 넣었다가 시간표로 직통 계통을 재구성한다.
                     ln2 = ln2 + '(연장)'
                 grp.setdefault(ln2, []).append((no2, nm2v, lat2, lon2))
             def natkey(no):
@@ -1057,6 +1065,21 @@ def build():
     if missing:
         C.log('    좌표 없음: %s%s' % (', '.join(missing[:8]), ' …' if len(missing) > 8 else ''))
 
+    # 환승역의 각 노선 승강장은 몇백 m씩 떨어져도 같은 역이다.
+    # 서로 다른 지역의 동명이역이나 별도 역인 신촌(경의선/2호선)은 합치지 않는다.
+    coords = {}
+    for st in sub_stations.values():
+        name = st['name']
+        if name == '총신대입구역':
+            name = '이수역'
+        pt = (st['lat'], st['lon'])
+        if name != '신촌역':
+            group = coords.setdefault(name, [])
+            close = next((xy for xy in group if haversine(*pt, *xy) <= 550), None)
+            if close:
+                st['lat'], st['lon'] = close
+            else:
+                group.append(pt)
     # 정류장 + 역을 한 목록으로 놓고 150m 로 묶는다
     points = list(bus_stops.values()) + list(sub_stations.values())
     roots = cluster(points)
@@ -1080,75 +1103,6 @@ def build():
         k = len(nd['members'])
         nd['lon'] = round(nd['_sx'] / k, 6); nd['lat'] = round(nd['_sy'] / k, 6)
         del nd['_sx'], nd['_sy']
-
-    # ★ 광역 끝점 접속 (D-86) ★ — 표준데이터는 직결 구간을 노선별로 갈라 놓는다:
-    # 안산과천선이 선바위부터라 4호선(남태령)과 안 이어지고, 경인선은 구로 없이 개봉부터,
-    # 경의중앙 끝 「서울」과 1호선 「서울역」은 좌표가 180m 어긋나 클러스터(150m)를 턱걸이로
-    # 놓친다. 실측: 월곡→산본이 지하철 등뼈를 못 찾아 버스 213분이 1위였다.
-    # 규칙: 지하철 노선의 양 끝 노드를 딴 지하철 노선이 안 나누면, 1.5km 안에서 가장 가까운
-    # 딴 노선의 역 노드를 끝에 이어붙인다(그 자리가 갈아타는 자리가 된다).
-    def _attach_wide_ends(routes_list):
-        node_lines = {}
-        for r0 in routes_list:
-            if r0['kind'] != 'subway':
-                continue
-            for n0 in r0['dirs'][0]:
-                node_lines.setdefault(n0, set()).add(r0['name'])
-        sub_nodes = sorted(node_lines.keys())
-        joined = 0
-        for r0 in routes_list:
-            if r0['kind'] != 'subway':
-                continue
-            for endpos in (0, -1):
-                end = r0['dirs'][0][endpos]
-                others = node_lines[end] - {r0['name']}
-                if others:
-                    continue
-                cands0 = []
-                own = set(r0['dirs'][0])
-                # 이 노선이 이미 어딘가에서 만나는 노선들 — 그 무리를 끝에 또 붙일 이유가 없다
-                # (4호선은 사당에서 2호선을 만나는데 방배를 또 붙였고, 경인선은 온수에서
-                #  7호선을 만나는데 광명사거리가 자리를 차지해 정작 구로(경부선)가 밀렸다).
-                met = set()
-                for n0 in own:
-                    met |= (node_lines.get(n0) or set()) - {r0['name']}
-                for n0 in sub_nodes:
-                    if n0 in own:
-                        continue          # 이미 이 노선에 있는 역(사당 등)을 끝에 또 붙이면 배열이 꼬인다
-                    oth = node_lines[n0] - {r0['name']}
-                    if not oth or oth <= met:
-                        continue          # 새로 만나는 노선이 없는 무리는 접속 후보가 아니다
-                    d0 = haversine(nodes[end]['lat'], nodes[end]['lon'],
-                                   nodes[n0]['lat'], nodes[n0]['lon'])
-                    # 2.1km: 직결 경계가 한 구간 거리다 — 선바위~남태령 1.97km, 개봉~구로 1.7km,
-                    # 별내선~구리 1.8km. 딴 동네(2.2km+)는 잇지 않는다.
-                    if d0 <= 2400:   # 개봉~구로 직결 2.27km 까지
-                        cands0.append((d0, n0, frozenset(oth)))
-                cands0.sort()
-                # 서로 다른 노선 무리로 최대 2곳 — 개봉은 광명사거리(7호선)와 구로(경부선)
-                # 둘 다 이어야 인천행이 산다. 같은 노선 무리는 가까운 한 곳이면 된다.
-                picked, seenL = [], set()
-                for d0, n0, oth in cands0:
-                    if oth & seenL:
-                        continue
-                    picked.append((d0, n0))
-                    seenL |= oth
-                    if len(picked) >= 2:
-                        break
-                for d0, n0 in picked:
-                    nm0 = re.sub(r'역$', '', nodes[n0]['name'])
-                    if endpos == 0:
-                        r0['dirs'][0].insert(0, n0); r0['dirs'][1].append(n0)
-                        r0['stops'][0].insert(0, nm0); r0['stops'][1].append(nm0)
-                    else:
-                        r0['dirs'][0].append(n0); r0['dirs'][1].insert(0, n0)
-                        r0['stops'][0].append(nm0); r0['stops'][1].insert(0, nm0)
-                    node_lines[n0].add(r0['name'])
-                    joined += 1
-                    C.log('    끝점 접속: %s %s ← %s (%.0fm, %s)'
-                          % (r0['name'], nodes[end]['name'], nodes[n0]['name'], d0,
-                             '·'.join(sorted(node_lines[n0] - {r0['name']}))[:30]))
-        C.log('    끝점 접속 %d곳' % joined)
 
     # 노선을 노드 번호의 순서 배열로
     src_kinds = load_source_kinds()
@@ -1229,7 +1183,10 @@ def build():
                        # 혼잡도·승하차 자료의 키가 되는 역 이름(부역명 뗀 것)
                        'stops': [names, list(reversed(names))]})
 
-    _attach_wide_ends(routes)
+    # 인접한 타 노선의 역을 종점에 붙이면 실제로 없는 직통 열차가 생긴다.
+    # 운행 계통과 명시된 경계만 연결하고, 도보 환승은 경로 엔진이 따로 계산한다.
+    from rail_services import build_services
+    build_services(routes, nodes, OPEN)
 
     os.makedirs(OUT, exist_ok=True)
     C.save_json(os.path.join(OUT, 'nodes.json'), {
@@ -1237,8 +1194,7 @@ def build():
         'note': '150m 안의 정류장·역을 한 환승 노드로 묶은 것(사양서 6.2-②). 이름이 아니라 좌표로 묶는다.',
         'nodes': nodes})
     C.save_json(os.path.join(OUT, 'routes.json'), {
-        'note': '버스는 왕복이 한 줄(순번 i<j 이면 그것이 방향), 지하철만 상·하행 두 줄. '
-                '방향 라벨은 저장하지 않고 배열 끝에서 파생한다(사양서 6.2-④).',
+        'note': '방향별 정류장 순서와 경로. 지하철의 구간별 소요시간은 공개 시간표에서 산출한 예상값이다.',
         'kinds': KIND_INFO,
         'routes': routes})
 

@@ -257,12 +257,18 @@ test('D-80 — 지하철 그래프: 좌표·순서·지선이 실제 선형이�
       + Math.cos(rd(a.lat)) * Math.cos(rd(b.lat)) * Math.sin(rd(b.lon - a.lon) / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(h));
   };
-  // ① 인접 역 거리 상한 — 도시철도(1~8호선 계열)는 3.2km, 광역(wide)은 12km
-  //    (실제 인접 최대: 공항철도 청라~영종 10.1km. 초과 = 이어붙임·좌표 오류 — D-80·D-85).
+  // ① 긴 인접 구간은 양 끝 역과 노선까지 일치할 때에만 예외로 둔다.
+  const crossings = new Map([
+    ['S8|장자호수공원역|암사역사공원역', 3500], // 한강 하저 터널
+    ['SX-대경선|왜관역|서대구역', 18000]
+  ]);
   for (const r of routes) for (const d of r.dirs)
-    for (let k = 0; k + 1 < d.length; k++)
-      assert.ok(hv(nodes[d[k]], nodes[d[k + 1]]) <= (r.wide ? 12000 : 3200),
+    for (let k = 0; k + 1 < d.length; k++) {
+      const a = nodes[d[k]].name, b = nodes[d[k + 1]].name;
+      const max = crossings.get([r.id,a,b].join('|')) || crossings.get([r.id,b,a].join('|'));
+      assert.ok(hv(nodes[d[k]], nodes[d[k + 1]]) <= (max || (r.wide ? 12000 : 3200)),
         `${r.name} ${nodes[d[k]].name}↛${nodes[d[k + 1]].name} — 인접 상한 초과`);
+    }
   // ② 안양 좌표를 빌렸던 종합운동장은 잠실 곁으로 돌아왔다.
   const j = nodes.find(n => n.name === '종합운동장역');
   assert.ok(j && Math.abs(j.lat - 37.511) < 0.012 && Math.abs(j.lon - 127.073) < 0.012,
@@ -274,10 +280,17 @@ test('D-80 — 지하철 그래프: 좌표·순서·지선이 실제 선형이�
   const main2 = routes.find(r => r.name === '2호선');
   for (const nm of ['도림천', '신답', '용두', '까치산'])
     assert.ok(!main2.stops[0].includes(nm), `2호선 본선이 지선 역(${nm})을 경유한다`);
-  for (const want of ['신도림', '성수', '강동']) {
+  for (const want of ['신도림', '성수']) {
     assert.ok(routes.some(r => /지선/.test(r.name) && r.stops[0][0] === want),
       `접속역 ${want}에서 시작하는 지선이 없다`);
   }
+  // 5호선 두 계통 모두 방화~강동을 달린 뒤에만 갈라진다.
+  const five = routes.filter(r => r.line === '5').map(r => r.stops[0]);
+  assert.deepStrictEqual(five.map(s => s[s.length - 1]).sort(), ['마천','하남검단산']);
+  assert.deepStrictEqual(five[0].slice(0, five[0].indexOf('강동') + 1),
+                         five[1].slice(0, five[1].indexOf('강동') + 1));
+  assert.strictEqual(five[0][0], '방화');
+  assert.deepStrictEqual(five.map(s => s[s.indexOf('강동') + 1]).sort(), ['길동', '둔촌동']);
   // ⑤ 8호선은 지선이 없는 한 줄이고 남위례가 들어 있다.
   const m8 = routes.filter(r => r.line === '8');
   assert.strictEqual(m8.length, 1, '8호선이 갈라져 있다');
@@ -312,8 +325,13 @@ test('D-81 — 심야 02시: 지하철·낮버스는 안 다니고, 심야버스
                  stops: 3, kind: 'subway', vehicle: idx.routes[r4].vehicle, rideMinutes: 9, offsetMinutes: 0 };
   assert.ok(at(2 * 60).loadFor(legW).notRunning, '02시에 직결 4호선(산본 구간)이 「모름」으로 살아난다');
   assert.ok(at(14 * 60).loadFor(legW) === null, '낮의 코레일 구간은 「모름」(null)이어야 한다 — 호선피크 금지');
-  // 00:30: 막차 시간대 — 하루의 연장으로 보고 살아 있어야 한다.
-  assert.ok(!at(30).loadFor(leg).notRunning, '00:30 막차 시간대 지하철이 죽었다');
+  // 00:30에는 불암산 하행이 끝났지만 동대문역사문화공원에는 막차가 남아 있다.
+  // 00시를 05:30으로 잘라 첫차 자료를 잘못 읽는 경우도 잡는다.
+  assert.ok(at(30).loadFor(leg).notRunning, '막차가 지난 역에서 첫차 혼잡도를 썼다');
+  const p=route.stops[0].indexOf('동대문역사문화공원');
+  const late=at(30).loadFor({...leg,fromPos:p,toPos:p+3});
+  assert.ok(late && !late.notRunning && late.segments.length===3);
+  assert.strictEqual(late.profile[0].pct,CG.grid['4|동대문역사문화공원|weekday|하선'].at(-1));
   // 04:30: 첫차(05:30) 40분 전 — 아직 없다.
   assert.ok(at(4 * 60 + 30).loadFor(leg).notRunning, '04:30에 지하철이 나온다');
 });

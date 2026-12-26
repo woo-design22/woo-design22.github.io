@@ -123,7 +123,10 @@ t('일요일 14:00이 평일 08:00보다 덜 서서 간다', () => {
   const sun = plan('월곡', '을지로4가', 14 * 60, 'sunday');
   const wd = plan('월곡', '을지로4가', 8 * 60, 'weekday');
   console.log(`    일요일 14:00 서서 ${sun[0].standingMinutes.toFixed(1)}분 / 평일 08:00 서서 ${wd[0].standingMinutes.toFixed(1)}분`);
-  assert.ok(sun[0].standingMinutes < wd[0].standingMinutes);
+  // 추천 1위끼리는 걷기까지 포함한 총 서는 시간으로, 차 안은 같은 경로끼리 비교한다.
+  assert.ok(M.noSitMinutes(sun[0]) < M.noSitMinutes(wd[0]));
+  const sameRoute = list => list.find(j => j.legs.map(l => l.routeName).join('/') === '6호선/2호선');
+  assert.ok(sameRoute(sun).standingMinutes < sameRoute(wd).standingMinutes);
 });
 
 t('사양서 1.2의 뒤집기가 실제로 일어난다 — 느려도 앉는 길이 위로 온다', () => {
@@ -157,12 +160,12 @@ t('추정이 섞인 구간은 그 사실을 달고 나온다', () => {
   console.log(`    "${est[0].estimateWhy}"`);
 });
 
-t('방향 라벨은 노선 배열의 끝에서 파생된다 (버그 ④)', () => {
+t('방향 라벨은 종착역을 따르고 6호선 순환 구간은 응암순환으로 안내한다', () => {
   const got = plan('월곡', '을지로4가', 8 * 60, 'weekday');
   const leg = got[0].legs[0];
   const r = graph.routes[leg.routeIdx];
   const last = r.dirs[leg.dirIdx][r.dirs[leg.dirIdx].length - 1];
-  assert.strictEqual(leg.headsign, graph.nodes[last].name + ' 방면');
+  assert.strictEqual(leg.headsign, r.loopEnd ? '응암순환 방면' : graph.nodes[last].name + ' 방면');
 });
 
 // ── 교통약자 ──────────────────────────────────────────────────────────────
@@ -290,7 +293,8 @@ t('순환선(2호선)도 두 방향이 갈린다 — 상선/하선이 없어도'
   // 「이 호선은 순환이라서 상선 하선이 없을 수도 있는데 분명히 방향은 다른 방향이 존재한다」
   const l2 = graph.routes.find(r => r.line === '2');
   assert.ok(l2.dirLabels.includes('내선') && l2.dirLabels.includes('외선'));
-  const names = l2.stops[0];
+  const names = [...new Set(l2.stops[0])]; // 시청~충정로 경계 탐색용 두 번째 바퀴 제외
+  assert.strictEqual(names.length, 43);
   let both = 0, differ = 0, maxGap = 0, at = '';
   const I2 = require('../engine/interp.js');
   const val = (nm, lab) => {

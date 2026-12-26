@@ -74,13 +74,22 @@
       r.measure = 'ride'; r.unit = '명'; r.label = labelOf(f);
       return r;
     }
-    // 방향을 골랐는데 그 키가 없으면 방향 없는 키(둘 중 더 붐비는 쪽)로 물러난다.
+    // 이전에 저장된 방향이 유효하지 않으면 기본값을 쓰고 제목과 안내도 함께 바꾼다.
     var key = congestionKey(f);
     var got = seriesFrom(docs.congestion, key, { stepMinutes: f.stepMinutes, from: f.from, to: f.to });
     if (!got.found && f.direction) {
-      got = seriesFrom(docs.congestion, congestionKey({ line: f.line, station: f.station, dayType: f.dayType }),
-                       { stepMinutes: f.stepMinutes, from: f.from, to: f.to });
-      got.fellBack = '그 방향 자료가 없어 두 방향 중 더 붐비는 쪽을 보여준다';
+      f=Object.assign({}, f, {direction:''});
+      key=congestionKey(f);
+      got=seriesFrom(docs.congestion,key,{stepMinutes:f.stepMinutes,from:f.from,to:f.to});
+      got.fellBack='요청한 방향의 자료가 없어 제공되는 방향 중 가장 붐비는 값을 표시했습니다.';
+    }
+    if (got.found) {
+      // 첫차 전과 막차 후의 0%는 빈 열차가 아니다. 이 구간으로의 보간도 제외한다.
+      var g=docs.congestion.grid[key];
+      got.points=got.points.filter(function(p){
+        var k=(p.minutes-docs.congestion.startMinutes)/got.slotMinutes;
+        return g[Math.floor(k)]>0 && g[Math.ceil(k)]>0;
+      });
     }
     got.measure = 'congestion'; got.unit = '%'; got.label = labelOf(f);
     return got;
@@ -107,7 +116,7 @@
     var arr;
     if (picked) {
       arr = picked[field];
-    } else if (stops.length) {
+    } else if (stops.length && !(f.stopId || f.ars || f.station)) {
       arr = new Array((stops[0][field] || []).length).fill(0);
       for (i = 0; i < stops.length; i++) {
         var v = stops[i][field] || [];
@@ -128,7 +137,7 @@
     out.station = picked ? picked.name : '노선 전체';
     out.label = (routeDoc && routeDoc.route ? routeDoc.route + '번 ' : '') + out.station + ' ' + kind;
     // 원천이 월 집계라 요일 축이 없다. 화면이 「평일」을 고르고 있어도 같은 값이 나온다 — 반드시 알린다.
-    out.noDayType = '버스 승하차는 월 집계라 평일/주말 구분이 없다 (T-DATA 키가 있어야 요일별이 된다)';
+    out.noDayType = '버스 승하차는 월 집계 자료입니다. 평일과 주말을 합친 하루 평균을 표시합니다.';
     return out;
   }
 

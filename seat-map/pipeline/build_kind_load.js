@@ -8,44 +8,39 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const SIM = require('../engine/sim-seoul.js');
 const L = require('../engine/loads.js');
 
 const D = path.join(__dirname, '..', 'data');
 const RDIR = path.join(D, 'bus', 'routes');
 const graph = JSON.parse(fs.readFileSync(path.join(D, 'graph', 'routes.json'), 'utf8')).routes;
-const headways = (() => {
-  try { return JSON.parse(fs.readFileSync(path.join(D, 'bus', 'headways.json'), 'utf8')).routes; }
-  catch (e) { return {}; }
-})();
-const DECAY = { village: 5, branch: 6, trunk: 6, night: 6, circular: 5, express: 20 };
-
-const acc = {};   // kind → hour → [route 평균들]
+const available = new Set(JSON.parse(fs.readFileSync(path.join(D, 'bus', 'available.json'), 'utf8')).routes);
+const acc = {};
 let used = 0;
-for (const f of fs.readdirSync(RDIR)) {
-  if (!f.endsWith('.json')) continue;
-  const doc = JSON.parse(fs.readFileSync(path.join(RDIR, f), 'utf8'));
-  if (!doc.stops || doc.stops.length < 5) continue;
-  const g = graph.find(r => r.name === doc.route);
-  const kind = (g && g.kind) || 'branch';
-  const hw = headways[doc.route];
-  const routeObj = { kind, headwayMin: hw && hw.headwayMin };
+for (const route of graph) {
+  if (!/^\d{9}$/.test(route.id) || !route.stops || !available.has(route.name)) continue;
+  const file = route.name.replace(/[^0-9A-Za-z가-힣_-]/g,'_') + '.json';
+  const doc = JSON.parse(fs.readFileSync(path.join(RDIR, file), 'utf8'));
+  if (doc.route !== route.name || !doc.stops || doc.stops.length < 5) continue;
+  const kind = route.kind;
   used++;
-  for (let h = 0; h < 24; h++) {
-    const on = doc.stops.map(s => s.on[h] || 0);
-    const off = doc.stops.map(s => (s.off[h] || 0) + 0.0001);
-    const total = on.reduce((a, b) => a + b, 0);
-    if (total < 1) continue;
-    const od = SIM.odLoads({ boardings: on, attract: off, decayStops: DECAY[kind] || 6 }).loads;
-    const per = L.busesPerHour(routeObj, h * 60);
-    if (!(per > 0)) continue;
-    const mean = od.reduce((a, b) => a + b, 0) / od.length / per;
-    (acc[kind] = acc[kind] || {})[h] = acc[kind][h] || [];
-    acc[kind][h].push(mean);
+  // 승하차 파일은 ARS 번호순이다. 노선의 실제 정차 순서로 방향별 승객 수를 추정한다.
+  // 대표 시각은 원천 1시간 구간의 가운데이며 앱에서 나중에 곱할 가중치는 제거한다.
+  const ctx = {busRoute:doc, dayType:'weekday'};
+  L.clearCache();
+  for (let h=0; h<24; h++) {
+    ctx.minutes = h * 60 + 30;
+    let sum=0, n=0;
+    route.stops.forEach((seq,dirIdx)=>{
+      const info=L.busSegments(ctx,{dirIdx,fromPos:0,toPos:seq.length-1,stops:seq.length-1},route);
+      if (!info || !info.segments) return;
+      for (const seg of info.segments) {sum+=seg.load / L.RIDER_LOAD_FACTOR; n++;}
+    });
+    if (!n) continue;
+    (acc[kind] ||= {});
+    (acc[kind][h] ||= []).push(sum / n);
   }
 }
-const out = { note: '종류×시간대 「대당 평균 재차」(평일 원값 — 요일 계수·승객 가중 ×1.25 는 런타임에 얹는다). ' +
-                    '승하차 자료가 없는 노선의 어림용(D-86). 자료 있는 노선의 중앙값.',
+const out = { note: '서울 버스 노선의 방향별 정차 순서를 반영한 차종·시간대별 대당 재차 인원 중앙값. 요일 및 승객 가중치는 검색 시 적용한다.',
               madeFrom: used, kinds: {} };
 for (const kind of Object.keys(acc)) {
   const row = [];

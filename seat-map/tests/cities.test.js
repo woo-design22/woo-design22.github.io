@@ -69,13 +69,13 @@ t('도시 격자가 서울 격자와 같은 모양이라 합칠 수 있다', () 
 t('다섯 도시가 다 들어 있다', () => {
   for (const city of ['부산', '대구', '대전', '광주', '인천'])
     assert.ok(CITY.cities[city], city + ' 자료가 없다');
-  assert.ok(CITY.estimatedLines.length >= 11,
-    '노선이 ' + CITY.estimatedLines.length + '개뿐이다');
+  assert.strictEqual(new Set(CITY.estimatedLines.concat(CITY.officialLines)).size, 11);
+  assert.deepStrictEqual(CITY.officialLines, ['인천지하철 1호선', '인천지하철 2호선']);
 });
 
 // ── ② 방향 이름 ────────────────────────────────────────────────────────────
 t('방향 키가 엔진이 만드는 이름과 같다 (어긋나면 방향값을 통째로 놓친다)', () => {
-  for (const line of CITY.estimatedLines) {
+  for (const line of CITY.estimatedLines.concat(CITY.officialLines)) {
     const route = routeOf(line);
     assert.ok(route, line + ' 이 그래프에 없다');
     for (const dirIdx of [0, 1]) {

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>앉을 자리</title>
+<meta name="description" content="요일과 출발 시각에 맞춰 대중교통에서 앉는 시간과 서는 시간을 비교하고, 지하철 구간별 혼잡도를 확인하세요.">
 <style>
   /* 색은 전부 여기서만 정한다(집 규칙). 하드코딩 금지. */
   :root{
@@ -149,8 +150,9 @@
     font-size:1.05em; display:inline-flex; align-items:center; gap:6px}
   .swapBtn:hover{border-color:var(--accent); color:var(--accent-ink); background:var(--accent-soft)}
   .swapBtn .lbl{font-size:.82em; color:var(--ink2)}
-  #viaAdd{display:flex; gap:8px; align-items:center; margin:0 0 8px 46px}
-  #addVia{width:34px; height:34px; min-height:34px; padding:0; line-height:1;
+  #viaAdd{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0 0 8px 46px}
+  #edNow{margin-left:auto;font-size:.82em}
+  #addVia{width:44px; height:44px; min-height:44px; padding:0; line-height:1;
     border:1px solid var(--line); border-radius:50%; background:var(--card);
     cursor:pointer; color:var(--ink2); font-size:1.05em}
   #addVia:hover{border-color:var(--accent); color:var(--accent-ink); background:var(--accent-soft)}
@@ -269,12 +271,82 @@
     .typeTag.t-walk{background:#44403c55; color:#d6d3d1}
   }
 
-  .rtNow{margin-top:7px}
+  .rtNow{margin:12px 0 4px;padding:10px 12px;background:var(--bg);border-radius:10px}
+  .rtNow button{margin-left:6px;min-height:40px;padding:6px 12px;border-radius:20px;cursor:pointer}
+  .rtNow .stamp{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:4px}
   .rtNow b{color:var(--accent)}
   .whenSeat{display:inline-block; margin-top:7px; padding:7px 12px; border-radius:9px;
     border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:.92em; cursor:pointer}
   .whenSeat[aria-expanded="true"]{background:var(--card)}
   .whenBody{margin-top:6px}
+  [hidden]{display:none!important}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  body{word-break:keep-all;overflow-wrap:anywhere}
+  .withBtn input,.whenRow select,.slot .val{min-width:0}
+  .list button.active{background:var(--accent-soft);box-shadow:inset 4px 0 var(--accent)}
+  .intro{margin:0 0 14px;color:var(--ink2);font-size:.93em}
+  .intro b{color:var(--ink)}
+  .method{margin:12px 0;color:var(--ink2);font-size:.88em}
+  .method summary,.insight summary{cursor:pointer;color:var(--accent-ink);font-weight:700;padding:11px 0}
+  .method ul{padding-left:1.2em;margin:0}
+  .method li{margin:.45em 0}
+  .method a,.intro a{color:var(--accent-ink);text-underline-offset:3px}
+  .whenLabel,.listTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+  .whenLabel label{margin:0}
+  .nowBtn{border:0;background:transparent;color:var(--accent-ink);font-weight:700;min-height:44px;
+          cursor:pointer;padding:5px;font-size:.88em}
+  .listTools{margin:12px 0 6px}
+  #sortMode{font-size:.88em;width:auto;min-height:44px;padding:7px 10px}
+  #viewChips{margin:0}
+  .standLine,.profileRow,.prevRow{font-variant-numeric:tabular-nums}
+  .standLine .timeRow{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
+  .standLine .timeRow b{white-space:nowrap}
+  .timeRow.sit b{color:var(--best)}
+  .timeRow .sub{font-size:.77em}
+  .timeRibbon{margin-top:8px;height:7px;display:flex;overflow:hidden;border-radius:6px;background:var(--line)}
+  .timeRibbon .sit{background:var(--good)}
+  .timeRibbon .feet{background:var(--low)}
+  .timeRibbon .walk{background:var(--ink2)}
+  .insight{margin:10px 0 0;border-top:1px solid var(--line);font-size:.92em}
+  .insight summary{min-height:46px}
+  .insight summary small{font-weight:400;color:var(--ink2);font-size:.93em;margin-left:.4em}
+  .insight p{margin:0 0 10px}
+  .profileRow,.prevRow{display:grid;grid-template-columns:3.2em 1.35fr 1fr 3.1em;
+    gap:7px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:.94em}
+  .prevRow{grid-template-columns:minmax(0,1.35fr) 1fr 3.2em 3.2em}
+  .profileRow strong,.prevRow strong,.prevRow .pct{text-align:right;white-space:nowrap}
+  .profileRow.highlight,.prevRow.here{background:var(--accent-soft)}
+  .profileRow time,.prevRow time{white-space:nowrap}
+  .barTrack{height:8px;background:var(--line);border-radius:6px;overflow:hidden}
+  .barTrack i{display:block;border-radius:6px;height:100%;background:var(--good)}
+  .barTrack i.busy{background:var(--low)}
+  .barTrack i.crowded{background:var(--bad)}
+  .relief,.serviceHint{border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--accent-soft);color:var(--accent-ink)}
+  .sourceBadge{font-size:.8em;display:block;color:var(--ink2);font-weight:400}
+  .pickStation{font-size:.9em;min-height:44px;font-weight:600;border:1px solid var(--line);
+    border-radius:10px;background:var(--card);color:var(--accent-ink);padding:7px 12px;cursor:pointer}
+  @media(max-width:480px){
+    main{padding:12px 10px 30px}
+    .card,.journey{padding:13px}
+    .standLine .timeRow{gap:0 8px}
+    .standLine .sub{font-size:.74em}
+    .profileRow,.prevRow{gap:4px;font-size:.9em}
+    .profileRow{grid-template-columns:3em minmax(0,1.6fr) 1fr 3em}
+    .seg button{padding:5px 2px;font-size:.92em}
+    .withBtn input{padding:8px}
+    .whenRow select{padding:9px 6px}
+    .listTools{gap:6px}
+    #sortMode{flex:1;max-width:100%}
+  }
+  @media(max-width:480px){
+    .withDay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+    .withDay select:first-child{grid-column:1/-1}
+    .whenRow:not(.withDay) select:first-child{flex:1.6}
+  }
+  @media(max-width:360px){
+    #viaAdd{margin-left:0}
+    html[data-big="1"] .withDay{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+  }
 </style>
 </head>
 <body>
@@ -288,11 +360,12 @@
 <main>
   <!-- ① 출발지·도착지 -->
   <section id="step1">
+    <p class="intro"><b>얼마나 앉아 갈 수 있을까요?</b><br>출발지와 도착지를 고르면 경로별로 앉는 시간과 서는 시간을 비교해 드립니다.</p>
     <div class="card">
       <div class="box">
         <label for="fromQ">어디서 출발하세요?</label>
         <div class="withBtn">
-          <input type="text" id="fromQ" placeholder="주소·건물·역·정류장 아무거나" autocomplete="off" enterkeyhint="search">
+          <input type="text" id="fromQ" placeholder="역·정류장·주소·건물" autocomplete="off" enterkeyhint="search">
           <button id="here" title="지금 있는 곳" aria-label="지금 있는 곳으로 넣기">◎</button>
           <button id="mapFrom" class="mapSel" aria-label="출발지를 지도에서 고르기">지도</button>
         </div>
@@ -305,7 +378,7 @@
                   aria-label="출발지와 도착지 바꾸기">⇅ 바꾸기</button>
         </div>
         <div class="withBtn">
-          <input type="text" id="toQ" placeholder="주소·건물·역·정류장 아무거나" autocomplete="off" enterkeyhint="search">
+          <input type="text" id="toQ" placeholder="역·정류장·주소·건물" autocomplete="off" enterkeyhint="search">
           <button id="mapTo" class="mapSel" aria-label="도착지를 지도에서 고르기">지도</button>
         </div>
         <div class="list" id="toList" hidden></div>
@@ -313,8 +386,20 @@
       <div class="note" id="places" hidden></div>
     </div>
     <button class="primary" id="next1" disabled>다음</button>
-    <div class="tabRow"><button class="seatTab" id="tab1">🪑 앉아 가는 대중교통 위치</button></div>
-    <div class="note small" id="bootNote">자료를 불러오는 중입니다…</div>
+    <div class="tabRow"><button class="seatTab" id="tab1" disabled>앉기 좋은 승차역·정류장 찾기</button></div>
+    <div class="note small" id="bootNote" role="status">자료를 불러오는 중입니다…</div>
+    <details class="method">
+      <summary>계산 방법과 자료 기준일</summary>
+      <ul>
+        <li>대기 시간은 앉는 시간에, 도보와 환승할 때 걷는 시간은 서는 시간에 포함합니다. 대기석 유무는 확인하지 않습니다.</li>
+        <li>역별 혼잡도는 <a href="https://www.data.go.kr/data/15071311/fileData.do">서울교통공사 2026년 9월 자료</a>와 <a href="https://www.data.go.kr/data/15166174/fileData.do">인천교통공사 4~6월 자료</a>를 씁니다. 7호선 까치울~석남은 인천 자료입니다.</li>
+        <li>수도권 1~9호선은 <a href="https://data.seoul.go.kr/dataList/OA-22522/F/1/datasetView.do">2025년 9월 보통열차 시간표</a>로 구간별 소요 시간과 평균 대기 시간을 추정합니다. 첫차와 막차는 이용 전에 운영사에서 확인해 주세요.</li>
+        <li><a href="https://data.seoul.go.kr/dataList/OA-12913/F/1/datasetView.do">서울 버스 2026년 9~11월 승하차 자료</a>에 9월 5일~12월 24일 일부 노선에서 관측한 혼잡 등급을 반영했습니다. 다른 지역은 노선에 따라 자료 시점이 다릅니다.</li>
+        <li>버스 승하차 자료가 없으면 같은 종류 버스의 평균을 씁니다. 혼잡도를 추정할 수 없는 구간은 서서 가는 것으로 계산합니다. 탈 때 앉을 확률은 과거 자료로 추정해 5~90%로 표시합니다.</li>
+        <li>요금은 성인 교통카드 일반 요금과 추정 이동 거리로 계산합니다. 조조 할인과 개인별 할인은 제외합니다. <a href="https://news.seoul.go.kr/traffic/archives/1706">서울</a> · <a href="https://www.gg.go.kr/contents/contents.do?ciIdx=629&amp;menuId=2344">경기</a> · <a href="https://www.incheon.go.kr/eco/ECO020804">인천</a> 운임표</li>
+        <li>입력한 지명은 주소 검색 서비스에, 지도에 표시할 좌표는 지도·경로 서비스에 전달될 수 있습니다. 기기에는 시간 설정과 화면 설정만 저장합니다.</li>
+      </ul>
+    </details>
   </section>
 
   <!-- ② 언제 -->
@@ -326,7 +411,8 @@
         <button data-day="saturday" aria-pressed="false">토요일</button>
         <button data-day="sunday" aria-pressed="false">일요일·공휴일</button>
       </div>
-      <label for="hourH">몇 시에 출발하세요?</label>
+      <div class="whenLabel"><label for="hourH">몇 시에 출발하세요?</label>
+        <button class="nowBtn" id="setNow">지금 출발</button></div>
       <div class="whenRow">
         <select id="hourH" aria-label="시"></select>
         <select id="hourM" aria-label="분"></select>
@@ -337,8 +423,7 @@
         <option value="slow">느림</option>
         <option value="vslow">아주 느림</option>
       </select>
-      <div class="note small">도보 시간은 직선거리가 아니라 <b>실제로 돌아 걷는 거리</b>로 계산합니다.
-        설정은 이 기기에만 저장되고 서버로 보내지 않습니다.</div>
+      <div class="note small">도보 거리는 직선거리의 1.3배로 잡습니다. 출발 시각은 10분 단위이며, 자정부터 새벽 4시대까지는 선택한 요일의 다음 날입니다.</div>
     </div>
     <button class="primary" id="next2">길 찾기</button>
   </section>
@@ -351,25 +436,33 @@
       <div id="viaSlots"></div>
       <div id="viaAdd"><button id="addVia" aria-label="경유지 추가" title="경유지 추가">＋</button>
         <button class="swapBtn" id="swapBar" title="출발지와 도착지를 서로 바꿉니다"
-                aria-label="출발지와 도착지 바꾸기">⇅ <span class="lbl">바꾸기</span></button></div>
+                aria-label="출발지와 도착지 바꾸기">⇅ <span class="lbl">바꾸기</span></button>
+        <button class="nowBtn" id="edNow">지금 출발</button></div>
       <div class="slot" id="slotTo"><span class="tagname">도착</span>
         <button class="val" id="edTo" aria-expanded="false"></button></div>
       <div class="box" id="edPick" hidden>
         <input type="text" id="edQ" placeholder="주소·건물·역·정류장" autocomplete="off" enterkeyhint="search">
         <div class="list" id="edList" hidden></div>
       </div>
-      <div class="whenRow">
+      <div class="whenRow withDay">
         <select id="edDay" aria-label="요일"></select>
         <select id="edH" aria-label="시"></select>
         <select id="edM" aria-label="분"></select>
       </div>
     </div>
-    <div class="tabRow"><button class="seatTab" id="tab3">🪑 앉아 가는 대중교통 위치</button></div>
-    <div id="viewChips" class="small">보기:
+    <div class="tabRow"><button class="seatTab" id="tab3">앉기 좋은 승차역·정류장 찾기</button></div>
+    <div class="listTools">
+    <select id="sortMode" aria-label="경로 정렬">
+      <option value="seat">서는 시간 우선</option>
+      <option value="fast">도착 빠른 순</option>
+      <option value="few">환승 적은 순</option>
+    </select>
+    <div id="viewChips" class="small">표시
       <button class="chip" id="showNosit" aria-pressed="true">서는 시간</button>
       <button class="chip" id="showTotal" aria-pressed="true">이동 시간</button>
     </div>
-    <div class="note small" id="listNote"></div>
+    </div>
+    <div class="note small" id="listNote" role="status"></div>
     <!-- 유형 필터 (D-83): 네이버 길찾기처럼 지하철/버스/섞어 타기를 한눈에 가르고,
          탭을 누르면 그 유형만 남긴다. 걷기 카드는 작아서 늘 보여 준다. -->
     <div id="typeTabs" role="tablist" aria-label="경로 유형 고르기" hidden></div>
@@ -385,14 +478,14 @@
         <input type="text" id="sQ" placeholder="목적지 — 주소·건물·역·정류장" autocomplete="off" enterkeyhint="search">
         <div class="list" id="sList" hidden></div>
       </div>
-      <div class="whenRow">
+      <div class="whenRow withDay">
         <select id="sDay" aria-label="요일"></select>
         <select id="sH" aria-label="시"></select>
         <select id="sM" aria-label="분"></select>
       </div>
       <div class="note small" id="seatWhere"></div>
     </div>
-    <div id="seatList"></div>
+    <div id="seatList" aria-live="polite"></div>
   </section>
 
   <!-- ④ 상세 -->
@@ -457,15 +550,16 @@
   <a href="explore.html">자료 살펴보기</a>
 </footer>
 
-<script src="engine/interp.js"></script>
-<script src="engine/seat-model.js"></script>
-<script src="engine/transfer.js"></script>
-<script src="engine/transfer-pos.js"></script>
-<script src="engine/fare.js"></script>
-<script src="engine/sim-seoul.js"></script>
-<script src="engine/route.js"></script>
-<script src="engine/loads.js"></script>
-<script src="engine/geocode.js"></script>
+<script src="engine/interp.js?v=20261226-1"></script>
+<script src="engine/seat-model.js?v=20261226-1"></script>
+<script src="engine/transfer.js?v=20261226-1"></script>
+<script src="engine/transfer-pos.js?v=20261226-1"></script>
+<script src="engine/fare.js?v=20261226-1"></script>
+<script src="engine/sim-seoul.js?v=20261226-1"></script>
+<script src="engine/route.js?v=20261226-1"></script>
+<script src="engine/loads.js?v=20261226-1"></script>
+<script src="engine/geocode.js?v=20261226-1"></script>
+<script src="engine/insights.js?v=20261226-1"></script>
 <script>
 (function(){
   'use strict';
@@ -484,6 +578,8 @@
   function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
   var G=null, IDX=null, CONG=null, RIDE=null, FIRSTLAST=null, TPOS=null, CALIB=null, KINDLOAD=null, LOADCAL=null, busCache={};
+  var SERVICE=null, HOLIDAYS=[], AVAILABLE=null, LOAD_WARN=[], busJobs=Object.create(null);
+  var RELEASE='20261226-1', lastPoint=null, GG_HISTORY=null;
   var S={ from:null, to:null, via:[], dayType:'weekday', minutes:8*60, walk:'normal', step:1, picked:null, list:[] };
 
   $('attrib').textContent = SeatGeo.ATTRIBUTION;
@@ -492,10 +588,10 @@
   function getJSON(p, timeoutMs){
     var ctl = (typeof AbortController!=='undefined') ? new AbortController() : null;
     var t = ctl && setTimeout(function(){ ctl.abort(); }, timeoutMs||20000);
-    return fetch(p,{cache:'no-store', signal:ctl&&ctl.signal}).then(function(r){
-      if(t) clearTimeout(t);
+    var local = p.indexOf('data/')===0;
+    return fetch(local ? p+'?v='+RELEASE : p,{cache:local?'default':'no-store', signal:ctl&&ctl.signal}).then(function(r){
       if(!r.ok) throw new Error(p+' — '+r.status); return r.json();
-    });
+    }).finally(function(){ if(t) clearTimeout(t); });
   }
 
   /* ★ 지역 분할 로딩 (D-113) ★
@@ -512,10 +608,11 @@
         // 노드는 번호를 그대로 쓴다 — 조각과 core 가 한 그래프여야 경로가 이어진다
         for (k in (doc.nodes||{})) G.nodes[+k] = doc.nodes[k];
         (doc.routes||[]).forEach(function(r){ G.routes.push(r); });
+        NODE_LINES=null;
         IDX = SeatRoute.buildIndex(G);       // 노선이 늘었으니 색인을 다시 만든다
         return true;
       })
-      .catch(function(){ return false; }));   // 조각이 없으면 그 지역이 안 나올 뿐
+      .catch(function(){ delete regionLoaded[code]; return false; }));
   }
   /* 지점이 어느 조각인지 — 상자 안이면 그 코드. 여러 개면 다 받는다(경계가 겹친다). */
   function regionsFor(pt){
@@ -528,7 +625,7 @@
   function ensureRegions(pts){
     var want = {};
     (pts||[]).forEach(function(p){ regionsFor(p).forEach(function(c){ want[c]=1; }); });
-    var jobs = Object.keys(want).filter(function(c){ return !regionLoaded[c]; }).map(loadRegion);
+    var jobs = Object.keys(want).map(loadRegion);
     return jobs.length ? Promise.all(jobs) : Promise.resolve([]);
   }
 
@@ -536,16 +633,19 @@
     getJSON('data/graph/core.json').catch(function(){ return null; }),      // 지역 분할(D-113)
     getJSON('data/graph/regions.json').catch(function(){ return null; }),
     getJSON('data/subway/congestion.json'), getJSON('data/subway/ride.json'),
-    getJSON('data/bus/tdata-calib.json'),    // 없으면 null — 지하철 차용 계수로 물러난다
-    getJSON('data/bus/kind-load.json'),      // 없으면 null — 자료 없는 노선은 「알 수 없음」으로
+    getJSON('data/bus/tdata-calib.json').catch(function(){ return null; }),
+    getJSON('data/bus/kind-load.json').catch(function(){ return null; }),
     getJSON('data/bus/load-calib.json').catch(function(){ return null; }),  // 실측 여유 비율(D-101)
     getJSON('data/subway/cities.json').catch(function(){ return null; }),   // 서울 밖 추정 혼잡도(D-103·D-105)
     getJSON('data/subway/rail.json').catch(function(){ return null; }),     // 수도권 광역전철 추정 혼잡도(D-108)
     getJSON('data/subway/firstlast.json').catch(function(){ return null; }), // 역별 첫·막차(D-112). 없으면 근사로 물러난다
-    getJSON('data/subway/transfer-pos.json').catch(function(){ return null; }) // 환승 승차위치(D-116). 없으면 그 줄만 안 나온다
+    getJSON('data/subway/transfer-pos.json').catch(function(){ return null; }),
+    getJSON('data/subway/service.json').catch(function(){ return null; }),
+    getJSON('data/bus/available.json').catch(function(){ return null; }),
+    getJSON('data/holidays.json').catch(function(){ return null; })
   ]).then(function(v){
     /* core 가 있으면 그것으로 시작하고(3.9MB), 없으면 옛 통짜 파일로 물러난다(6.3MB). */
-    if (v[0] && v[0].routes) {
+    if (v[0] && v[0].routes && v[1] && v[1].regions) {
       REGIONS = v[1];
       var maxIdx = 0, kk;
       for (kk in (v[0].nodes||{})) if (+kk > maxIdx) maxIdx = +kk;
@@ -567,15 +667,25 @@
         IDX = SeatRoute.buildIndex(G);
         return finishBoot(v, false);
       });
-  }).then(function(){}).catch(function(e){
-    $('bootNote').innerHTML = '<b>자료를 못 읽었습니다: '+esc(e.message)+'</b><br>'
-      + 'file:// 로 열면 브라우저가 자료 파일을 막습니다. <code>python -m http.server 8765</code> 로 여세요.';
+  }).catch(function(e){
+    G=IDX=null;
+    $('bootNote').innerHTML = '<b>교통 자료를 불러오지 못했습니다.</b> '
+      + (location.protocol==='file:' ? '웹 서버에서 이 페이지를 열어 주세요.' : '인터넷 연결을 확인하고 다시 시도해 주세요.')
+      + ' <button class="pickStation">다시 불러오기</button>';
+    $('bootNote').querySelector('button').addEventListener('click',function(){ location.reload(); });
   });
 
   function finishBoot(v, split){
     CONG=v[2]; RIDE=v[3]; CALIB=v[4]||null; KINDLOAD=v[5]||null; LOADCAL=v[6]||null;
     FIRSTLAST=v[9]||null;   // 역별 첫·막차(D-112)
     TPOS=(v[10]&&v[10].pairs)||null;   // 환승 승차위치(D-116)
+    SERVICE=v[11]||null;
+    AVAILABLE=v[12] ? new Set(v[12].routes) : null;
+    HOLIDAYS=v[13]||[];
+    if(!store.get(PFX+'plan')) useNow();
+    if(!SERVICE) LOAD_WARN.push('열차별 배차 자료를 불러오지 못해 노선 평균으로 계산했습니다.');
+    if(!v[7] || !v[8]) LOAD_WARN.push('일부 지역의 지하철 혼잡도 자료를 불러오지 못했습니다.');
+    if(!v[5] || !v[6]) LOAD_WARN.push('버스 혼잡도 보정 자료 일부를 불러오지 못했습니다.');
     /* 서울 밖(부산·대구·대전·광주·인천)은 원천이 달라(승하차뿐) 파일이 따로다.
        격자 모양은 같게 만들어 두었으므로 칸만 합친다 — 없으면 그 노선들이
        「모름 = 서서」로 남을 뿐 앱은 그대로 돈다.
@@ -601,17 +711,39 @@
        사용자가 알아야 한다(지방을 검색하면 그때 늘어난다). */
     var cnt = G.nodes.filter(function(x){ return x && !x._hole; }).length;
     $('bootNote').textContent = '역·정류장 ' + cnt.toLocaleString('ko-KR')
-      + '곳, 노선 ' + G.routes.length + '개'
-      + (split ? ' (지방은 검색할 때 더 받습니다)' : '') + '. 주소·건물 이름도 넣을 수 있습니다.';
-    restore(); refreshNext();
+      + '곳, 노선 ' + G.routes.length.toLocaleString('ko-KR') + '개를 불러왔습니다.'
+      + (split ? ' 다른 지역의 버스는 검색할 때 불러옵니다.' : '');
+    $('tab1').disabled=false;
+    refreshNext();
+    ['fromQ','toQ'].forEach(function(id){
+      if($(id).value.trim() && document.activeElement===$(id)) $(id).dispatchEvent(new Event('input'));
+    });
   }
 
-  function preloadBus(names){
-    return Promise.all(names.filter(function(n){ return !(n in busCache); }).map(function(n){
+  function preloadBus(names, stale){
+    var todo=names.filter(function(n){
+      return !(n in busCache) && (!AVAILABLE || AVAILABLE.has(n) || n.indexOf('경기 ')===0);
+    });
+    var failed=0;
+    function worker(){
+      if(!todo.length || (stale && stale())) return Promise.resolve();
+      var n=todo.shift();
+      if(n in busCache) return worker();
       var safe = String(n).replace(/[^0-9A-Za-z가-힣_-]/g,'_');
-      return getJSON('data/bus/routes/'+encodeURIComponent(safe)+'.json')
-        .then(function(d){ busCache[n]=d; }).catch(function(){ busCache[n]=null; });
-    }));
+      if(!busJobs[n]) busJobs[n]=getJSON('data/bus/routes/'+encodeURIComponent(safe)+'.json',8000)
+        .then(function(d){ if(d.route!==n) throw new Error('노선명 불일치'); busCache[n]=d; })
+        .finally(function(){ delete busJobs[n]; });
+      return busJobs[n].catch(function(){ failed++; }).then(worker);
+    }
+    return Promise.all(Array.from({length:Math.min(todo.length,6)},worker)).then(function(){return failed;});
+  }
+  function loadContext(){
+    var ctx={graph:G,congestion:CONG,ride:RIDE,busCalib:CALIB,kindLoad:KINDLOAD,loadCalib:LOADCAL,
+      firstLast:FIRSTLAST,service:SERVICE,waitAsStanding:!S.waitSit,
+      busRouteOf:function(n){ return busCache[n]||null; },minutes:S.minutes,dayType:S.dayType,
+      alpha:SeatModel.ALPHA_DEFAULT};
+    ctx.loadFor=SeatLoads.makeLoadFor(ctx);
+    return ctx;
   }
 
   // ── 저장 ────────────────────────────────────────────────────────────────
@@ -624,7 +756,11 @@
   function save(){ store.set(PFX+'plan', JSON.stringify({dayType:S.dayType, minutes:S.minutes})); }
   function restore(){
     try{ var o=JSON.parse(store.get(PFX+'plan','null'));
-      if(o){ S.dayType=o.dayType||'weekday'; S.minutes=o.minutes||480; }
+      if(o){
+        if(['weekday','saturday','sunday'].indexOf(o.dayType)>=0) S.dayType=o.dayType;
+        if(Number.isInteger(o.minutes) && o.minutes>=0 && o.minutes<1740 && !(o.minutes%10))
+          S.minutes=o.minutes<300 ? o.minutes+1440 : o.minutes;
+      }
     }catch(e){}
     S.from=null; S.to=null; S.via=[]; S.walk='normal';
     $('fromQ').value=''; $('toQ').value='';
@@ -792,19 +928,23 @@
      앉는 시간 = 이동 − 못 앉는 으로 **유도**해 세 줄의 합이 항상 정확히 맞는다(D-71 정신).
      기다림을 앉아서 본다는 가정이면 그 몫이 자동으로 「앉는 시간」에 들어간다. */
   function metricsLine(j){
-    var st = Math.round(j.standingMinutes), wk = Math.round(j.walkMinutes);
-    var tot = Math.round(j.totalMinutes);
-    var noSit = st + wk, sit = Math.max(0, tot - noSit);
-    var h = '<div class="standLine">앉는 시간 <b>' + sit + '분</b>';
+    var t=SeatInsights.minutes(j);
+    var h = '<div class="standLine"><div class="timeRow sit"><b>앉는 시간 ' + t.sit + '분</b>'
+      + (j.walkOnly?'':'<span class="sub">차 안 ' + t.onSeat + '분 + 대기 ' + t.wait + '분</span>')+'</div>';
     if (S.show.nosit)
-      /* 총칭이 「서는 시간」이다 (D-86, 사용자 결정): 발로 버티는 시간 전부.
-         그 속의 차내·대기 몫은 「자리 없음」이라 부른다 — 「못 앉는 시간」은 표에서 뺀다. */
-      h += '<br>서는 시간 <b>' + noSit + '분</b> <span class="sub">(자리 없음 ' + st
-         + '분 + 걷는 시간 ' + wk + '분)</span>';
+      h += '<div class="timeRow"><b>서는 시간 ' + t.stand + '분</b><span class="sub">'
+         + (j.walkOnly?'':'차 안 ' + t.onFeet + '분 + ') + '걷기 ' + t.walk + '분</span></div>';
+    if(S.show.nosit && t.total) h+='<div class="timeRibbon" aria-hidden="true">'
+      +'<span class="sit" style="flex:'+t.sit+'"></span><span class="feet" style="flex:'+t.onFeet
+      +'"></span><span class="walk" style="flex:'+t.walk+'"></span></div>';
     if (S.show.total)
-      h += '<div class="rule"></div>이동시간 <b>' + tot + '분</b>';
+      h += '<div class="timeRow" style="margin-top:6px"><b>이동 시간 ' + t.total + '분</b>'
+        + (j.notRunning?'':'<span class="sub">'+clockText(S.minutes)+' 출발 → '
+           +(Math.floor((S.minutes+t.total)/1440)>Math.floor(S.minutes/1440)?'다음 날 ':'')
+           +clockText(S.minutes+t.total)+' 도착 예정</span>')+'</div>';
     return h + '</div>';
   }
+  function clockText(m){ return SeatInterp.hhmm((Math.round(m)+1440)%1440); }
   function bindChip(id, key){
     $(id).setAttribute('aria-pressed', S.show[key] ? 'true' : 'false');
     return function(){
@@ -820,8 +960,8 @@
   $('showTotal').addEventListener('click', bindChip('showTotal', 'total'));
 
   function standSuffix(j){
-    if (j.walkOnly) return '';
-    return '기다리는 ' + Math.round(j.waitMinutes || 0) + '분은 앉아서 기다린다고 가정해 앉는 시간에 포함했습니다.';
+    if (j.walkOnly || !j.waitMinutes) return '';
+    return '대기 ' + Math.round(j.waitMinutes) + '분은 앉아서 기다린다고 가정했습니다.';
   }
 
   // ── 시각·요일·걸음속도 ──────────────────────────────────────────────────
@@ -838,7 +978,7 @@
       var o=document.createElement('option'); o.value=h;
       // 「오전·낮·저녁·자정」은 붙이지 않는다 — 24시간 표기면 이미 명확하고, 칸이 좁아 두 줄로 밀린다.
       // 25시~28시는 어르신이 모르는 말이라 「새벽 1시」로 쓴다.
-      o.textContent=h>24 ? '새벽 '+(h-24)+'시' : (h<10?'0':'')+h+'시';
+      o.textContent=h>=24 ? '다음 날 0'+(h-24)+'시' : (h<10?'0':'')+h+'시';
       hSel.appendChild(o);
     });
     MINS.forEach(function(m){
@@ -849,13 +989,11 @@
       if(v<300) v+=1440;                             // 새벽 0~4시는 하루의 연장으로
       var h=Math.min(28,Math.max(5,Math.floor(v/60)));
       var m=MINS.reduce(function(a,b){ return Math.abs(b-(v%60))<Math.abs(a-(v%60))?b:a; }, 0);
-      if(h===24) m=0;
       hSel.value=h; mSel.value=m;
     }
     setFrom(minutes);
     function read(){
       var h=+hSel.value, m=+mSel.value;
-      if(h===28 && m>0){ m=0; mSel.value=0; }        // 새벽 4시에서 끝 — 첫차(05시)로 이어진다
       onChange(h*60+m);
     }
     hSel.addEventListener('change', read);
@@ -863,6 +1001,25 @@
     return setFrom;
   }
   var setStepTime = fillTime($('hourH'), $('hourM'), S.minutes, function(v){ S.minutes=v; save(); });
+  restore();
+  function syncTime(){
+    setStepTime(S.minutes);
+    if(setEdTime) setEdTime(S.minutes);
+    if(setSeatTime) setSeatTime(S.minutes);
+    $('edDay').value=$('sDay').value=S.dayType;
+    document.querySelectorAll('[data-day]').forEach(function(b){
+      b.setAttribute('aria-pressed', b.dataset.day===S.dayType?'true':'false');
+    });
+  }
+  function useNow(){
+    var now=SeatInsights.nowKorea(Date.now(),HOLIDAYS,true);
+    S.minutes=now.minutes; S.dayType=now.dayType; syncTime();
+  }
+  $('setNow').addEventListener('click',function(){useNow();save();});
+  $('edNow').addEventListener('click',function(){closePick();useNow();save();findRoutes();});
+  $('sortMode').addEventListener('change',function(){
+    if(S.list.length) renderList(S.lastMs || 0);
+  });
   $('walk').addEventListener('change', function(){ S.walk=$('walk').value; save(); });
   document.querySelectorAll('[data-day]').forEach(function(b){
     b.addEventListener('click', function(){
@@ -887,21 +1044,50 @@
   /* 입력칸 하나에 「로컬 즉시 + 주소 나중」 검색을 붙인다.
      결과창의 편집 바도 같은 함수를 쓴다 — 두 벌로 두면 한쪽만 고치게 된다. */
   function attachSearch(inp, box, onPick, nearOf){
-    var timer=null, seq=0;
+    var timer=null, seq=0, active=-1, picks=[];
+    inp.setAttribute('role','combobox');
+    inp.setAttribute('aria-controls',box.id);
+    inp.setAttribute('aria-expanded','false');
+    inp.setAttribute('aria-autocomplete','list');
+    box.setAttribute('role','listbox');
+    function dismiss(){
+      seq++; clearTimeout(timer); box.hidden=true; active=-1; picks=[];
+      inp.setAttribute('aria-expanded','false');
+      inp.removeAttribute('aria-activedescendant');
+    }
+    function choose(h){ dismiss(); onPick(h); }
+    function highlight(at){
+      active=at;
+      picks.forEach(function(b,i){
+        b.classList.toggle('active',i===active);
+        b.setAttribute('aria-selected', i===active?'true':'false');
+      });
+      if(picks[at]){
+        inp.setAttribute('aria-activedescendant',picks[at].id);
+        picks[at].scrollIntoView({block:'nearest'});
+      } else inp.removeAttribute('aria-activedescendant');
+    }
 
     function draw(items, loading){
+      var previous=picks[active] && picks[active].dataset.place;
+      picks=[];
       box.innerHTML='';
       if(!items.length && !loading){
         var none=document.createElement('button');
         none.textContent='그런 곳을 못 찾았습니다'; none.disabled=true; box.appendChild(none);
       }
-      items.forEach(function(h){
+      items.forEach(function(h,i){
         var b=document.createElement('button');
+        b.id=box.id+'-opt-'+i; b.tabIndex=-1;
+        b.setAttribute('role','option');
+        b.dataset.place=h.name+'|'+h.lat+'|'+h.lon;
+        picks.push(b);
         b.innerHTML='<div class="nm">'+esc(h.name)
           + (h.source==='local'?'':'<span class="tag">주소</span>')+'</div>'
           + '<div class="dt">'+esc(h.detail)+'</div>'
           + (h.source==='local' ? lineSummaryHtml(h.name) : '');
-        b.addEventListener('click', function(){ box.hidden=true; onPick(h); });
+        b.addEventListener('mousedown',function(e){e.preventDefault();});
+        b.addEventListener('click', function(){ choose(h); });
         box.appendChild(b);
       });
       if(loading){
@@ -909,37 +1095,43 @@
         l.textContent='주소도 찾는 중…'; l.disabled=true; box.appendChild(l);
       }
       box.hidden=false;
+      inp.setAttribute('aria-expanded','true');
+      highlight(previous?picks.findIndex(function(b){return b.dataset.place===previous;}):-1);
     }
 
     inp.addEventListener('input', function(){
       var q=inp.value.trim();
+      dismiss();
       if(!G || q.length<1){ box.hidden=true; box.innerHTML=''; return; }
-      // 반대편(이미 고른 출발·도착)을 기준으로 같은 이름 중 가까운 쪽을 먼저 (D-90)
-      loadPoi();                                  // 장소 목록은 **칠 때** 받는다(D-100)
-      loadSearchIndex();                          // 전국 정류장 색인도 **칠 때**(D-113)
       var nearPt = nearOf && nearOf();
-      /* ★ 검색은 늘 전국이다 (D-113) ★ 그래프는 core(수도권)만 들고 있어도
-         「부산역」이 검색돼야 거기서 그 지역 조각을 받을 수 있다. 전국 색인이 오면
-         그것으로, 아직 안 왔으면 현재 그래프로 찾는다(둘 다 같은 모양이라 함수는 하나다). */
-      var searchG = SEARCHG || G;
-      /* 정류장·역 먼저, 그 다음 장소(병의원·약국 이름) — 「미아동 내과」처럼 상호로 찾는 길(D-99).
-         장소 목록이 없으면(파일 미배포·아직 못 받음) 이 줄은 아무 일도 하지 않는다. */
-      var localHits=SeatGeo.local(searchG, q, 6, nearPt).concat(SeatGeo.poiSearch(q, 4, nearPt));
-      draw(localHits, q.length>=2);
-      if(q.length<2) return;
-      clearTimeout(timer);
-      var mine=++seq;
-      timer=setTimeout(function(){                 // 글자를 칠 때마다 부르지 않는다(공용 서버다)
-        onlineSearch(q).then(function(on){
-          if(mine!==seq || inp.value.trim()!==q) return;
-          /* 기준점을 함께 넘긴다 — 안 넘기면 합치면서 딴 권역 동명이 1위로 올라간다(D-117) */
-          draw(SeatGeo.merge(localHits, on, 12, q, nearPt), false);
-        });
-      }, 450);
+      var mine=seq, remote=[], pending=q.length>=2, exact=false;
+      function current(){return mine===seq && inp.value.trim()===q && !inp.closest('[hidden]');}
+      function redraw(){
+        if(!current()) return;
+        var hits=SeatGeo.local(SEARCHG || G, q, 6, nearPt).concat(SeatGeo.poiSearch(q, 4, nearPt));
+        exact=hits.some(function(h){return h.name.replace(/역$/,'')===q.replace(/역$/,'');});
+        draw(remote.length ? SeatGeo.merge(hits,remote,12,q,nearPt) : hits, pending && !exact);
+      }
+      redraw();
+      if(!SEARCHG) loadSearchIndex().then(redraw);
+      if(!poiReady) loadPoi().then(redraw);
+      if(pending) timer=setTimeout(function(){
+        if(!current() || exact) return;
+        onlineSearch(q).then(function(on){ remote=on; pending=false; redraw(); });
+      },450);
     });
-    inp.addEventListener('keydown', function(e){ if(e.key==='Escape') box.hidden=true; });
+    inp.addEventListener('keydown', function(e){
+      if(e.isComposing || e.keyCode===229 || box.hidden) return;
+      if(e.key==='Escape' || e.key==='Tab') return dismiss();
+      if(!picks.length) return;
+      if(e.key==='Enter'){ e.preventDefault(); picks[Math.max(0,active)].click(); }
+      if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+        e.preventDefault();
+        highlight(e.key==='ArrowDown' ? (active+1)%picks.length : (active<=0?picks.length-1:active-1));
+      }
+    });
     document.addEventListener('click', function(e){
-      if(!inp.parentNode.contains(e.target)) box.hidden=true;
+      if(inp!==e.target && !box.contains(e.target)) dismiss();
     });
   }
   /* 장소 목록(병의원·약국·가게)은 3MB 안팎이라 **시작할 때 받지 않는다**(D-100).
@@ -947,29 +1139,25 @@
      못 받아도 조용히 넘어간다 — 정류장·역 검색은 그대로 돈다. */
   /* 전국 검색 색인(D-113) — 이름·좌표·종류만 담은 2MB. 첫 화면에 넣으면 무거우므로
      POI 와 같은 규칙으로 **칠 때** 받는다. 못 받아도 조용히 넘어간다(core 안에서만 찾힐 뿐). */
-  var SEARCHG = null, searchState = 0;
+  var SEARCHG = null, searchJob = null;
   function loadSearchIndex(){
-    if (searchState) return;
-    searchState = 1;
-    getJSON('data/graph/search.json').then(function(d){
-      searchState = 2;
+    if (searchJob) return searchJob;
+    return searchJob=getJSON('data/graph/search.json').then(function(d){
       if (!d || !d.stops) return;
       // SeatGeo.local 이 쓰는 그래프 모양으로 맞춘다(노선은 없다 — 검색에는 안 쓴다)
       SEARCHG = { nodes: d.stops.map(function(s){
         return { name: s.n, lat: s.a, lon: s.o,
                  kinds: s.k.indexOf('s') >= 0 ? ['subway','bus'] : ['bus'] };
       }), routes: [] };
-    }).catch(function(){ searchState = 2; });
+    }).catch(function(){ searchJob=null; });
   }
 
-  var poiState = 0;         // 0 아직 · 1 받는 중 · 2 끝
+  var poiJob = null, poiReady=false;
   function loadPoi(){
-    if (poiState) return;
-    poiState = 1;
-    getJSON('data/poi/poi.json').then(function(d){
-      poiState = 2;
-      if (d) SeatGeo.setPoi(d);
-    }).catch(function(){ poiState = 2; });
+    if (poiJob) return poiJob;
+    return poiJob=getJSON('data/poi/poi.json').then(function(d){
+      if (d) {SeatGeo.setPoi(d);poiReady=true;}
+    }).catch(function(){ poiJob=null; });
   }
 
   /* 이름이 같은 역이 전국에 여럿이다 (D-106)
@@ -977,15 +1165,14 @@
      검색이 엉뚱한 도시를 먼저 내놓고, 그대로 고르면 경로가 아예 안 나온다.
      기준점은 셋 중 있는 것을 쓴다 — ① 반대편 지점(가장 좋다) ② 마지막에 고른 곳
      ③ 그래도 없으면 이름순. 마지막에 고른 곳을 기억해 두는 것이 ②다. */
-  function lastPlace(){
-    try { var o=JSON.parse(store.get(PFX+'last')||'null');
-          return (o && o.lat && o.lon) ? o : null; } catch(e){ return null; }
-  }
+  // 동명이역 정렬용 좌표는 현재 탭에서만 사용한다.
+  function lastPlace(){ return lastPoint; }
+  try { localStorage.removeItem(PFX+'last'); } catch(e){}
   function hookSearch(inputId, listId, key){
     var inp=$(inputId);
     attachSearch(inp, $(listId), function(h){
       S[key]={name:h.name, detail:h.detail, lat:h.lat, lon:h.lon};
-      store.set(PFX+'last', JSON.stringify({lat:h.lat, lon:h.lon}));
+      lastPoint={lat:h.lat, lon:h.lon};
       inp.value=h.name; save(); refreshNext(); showPlaces();
     }, function(){ return S[key === 'from' ? 'to' : 'from'] || lastPlace(); });
     inp.addEventListener('input', function(){ S[key]=null; refreshNext(); showPlaces(); });
@@ -1036,12 +1223,19 @@
     if (!$('mapPickWrap').hidden){ PICK.pushed = false; closeMapPick(true); return; }
     var to = (e.state && e.state.s) || 1;
     if (to === 4 && !S.picked) to = 3;
-    if (to === 3 && !S.list) to = 1;
+    if (to === 3 && (!S.from || !S.to)) to = 1;
+    if (to === 3 && (S.step === 5 || S.step === 2 || !S.list.length)) {
+      S.step=3; findRoutes(); return;
+    }
     go(to);
+    if(to===5) renderSeatable();
   });
   try { history.replaceState({ s: 1 }, ''); } catch(e){}
 
   function go(step){
+    if(step!==3) findSeq++;
+    if(step!==5) seatSeq++;
+    if(step===2 || step===5) syncTime();
     if(step!==5) S.backTo=step;              // 「앉아 가는 차」에서 돌아갈 자리
     S.step=step;
     [1,2,3,4,5].forEach(function(n){ $('step'+n).hidden = (n!==step); });
@@ -1049,11 +1243,11 @@
     $('title').textContent = step===1 ? '앉을 자리'
       : step===2 ? '언제 출발하세요?'
       : step===3 ? (S.from.name+' → '+S.to.name)
-      : step===4 ? '경로 자세히' : '앉아 가는 대중교통 위치';
+      : step===4 ? '경로 자세히' : '앉기 좋은 승차역·정류장';
     window.scrollTo(0,0);
     /* 지도는 화면이 **보인 뒤**에 재야 한다 — 숨김 상태에서 재면 캔버스가 0×0 이라
        회색 빈 판이 된다(실측). renderDetail 은 nav(4) 전에 불리므로 여기서 한 번 더. */
-    if(step===4 && S.picked && typeof showMap==='function') showMap(S.picked);
+    if(step===4 && S.picked) renderDetail();
   }
   $('back').addEventListener('click', function(){
     // history 에 쌓인 게 있으면 브라우저 뒤로가기와 완전히 같은 길
@@ -1089,6 +1283,7 @@
     if(edTarget==='from') S.from=place;
     else if(edTarget==='to') S.to=place;
     else if(edTarget && edTarget.via!==undefined) S.via[edTarget.via]=place;
+    $('fromQ').value=S.from.name; $('toQ').value=S.to.name; showPlaces();
     closePick(); renderEditBar(); findRoutes();
   });
 
@@ -1139,7 +1334,7 @@
       row.appendChild(nm); row.appendChild(b); row.appendChild(x);
       box.appendChild(row);
     });
-    $('viaAdd').hidden = S.via.length >= 2;   // 경유지는 둘까지
+    $('addVia').hidden = S.via.length >= 2;   // 경유지는 둘까지
   }
 
   $('edFrom').addEventListener('click', function(){ openPick('from','출발지'); });
@@ -1209,21 +1404,24 @@
      **옛 결과가 새 결과를 덮는다**(실제로 14시로 바꿔도 08:00 결과가 남았다).
      마지막 요청 번호를 들고 있다가 그것만 그린다. */
   var seatSeq=0;
-  function renderSeatable(){
+  async function renderSeatable(){
     if(S.step!==5) return;
     var mine=++seatSeq;
     $('sTo').textContent = S.to ? S.to.name : '목적지를 고르세요';
     var box=$('seatList');
     if(!S.to){
       $('seatWhere').textContent='';
-      box.innerHTML='<div class="card">목적지를 고르면 <b>거기까지 앉아서 갈 수 있는 자리</b>를 찾아 드립니다.<br>'
-        + '<span class="small">출발지는 쓰지 않습니다 — 어디서 타야 앉는지를 찾는 화면입니다.</span></div>';
+      box.innerHTML='<div class="card">목적지만 고르세요. 환승 없이 가는 노선에서 <b>탈 때 앉기 쉬운 역과 정류장</b>을 찾습니다.</div>';
       return;
     }
-    $('seatWhere').innerHTML='<b>'+esc(S.to.name)+'</b>까지 앉아서 갈 수 있는 자리를 '
-      + '<b>목적지에서 가까운 순</b>으로 놓았습니다. 여기까지 가서 타면 앉아 갑니다.';
+    $('seatWhere').innerHTML='선택한 시각에 타면 <b>'+esc(S.to.name)+'</b> 근처까지 환승 없이 가는 노선입니다. '
+      + '목적지에서 가까운 승차 지점부터 보여 드립니다. 실제 빈자리는 차마다 다릅니다.';
     box.innerHTML='<div class="card">찾고 있습니다…</div>';
 
+    try {
+    var regionStatus=await ensureRegions([S.to]);
+    if(mine!==seatSeq) return;
+    if(regionStatus.indexOf(false)>=0) throw new Error('지역 자료');
     var toNodes=SeatRoute.nearbyMixed(G.nodes, S.to.lat, S.to.lon, 900, 10);
     if(!toNodes.length){
       box.innerHTML='<div class="card">'+esc(SeatGeo.reason(G,S.to)||'그 근처에 정류장·역이 없습니다.')+'</div>';
@@ -1232,20 +1430,18 @@
     // 목적지로 오는 노선의 버스 자료를 미리 받는다
     var names={};
     G.routes.forEach(function(r){
-      if(r.kind==='subway') return;
+      if(r.kind==='subway' || !r.stops || r.reserved) return;
       for(var d=0; d<r.dirs.length; d++)
         for(var i=0;i<r.dirs[d].length;i++)
           if(toNodes.some(function(t){ return t.node===r.dirs[d][i]; })){ names[r.name]=1; return; }
     });
-    preloadBus(Object.keys(names)).then(function(){
+    var missed=await preloadBus(Object.keys(names),function(){return mine!==seatSeq;});
       if(mine!==seatSeq) return;              // 그 사이 시각·목적지가 바뀌었다
       SeatLoads.clearCache();
-      var ctx={ graph:G, congestion:CONG, ride:RIDE, busCalib:CALIB, kindLoad:KINDLOAD, loadCalib:LOADCAL, firstLast:FIRSTLAST, waitAsStanding: !S.waitSit, busRouteOf:function(n){ return busCache[n]||null; },
-                minutes:S.minutes, dayType:S.dayType, alpha:SeatModel.ALPHA_DEFAULT };
-      ctx.loadFor=SeatLoads.makeLoadFor(ctx);
-      var t0=Date.now();
+      var ctx=loadContext();
+      if(missed) $('seatWhere').textContent+=' 일부 버스 자료를 불러오지 못했습니다.';
       var opts={ graph:G, index:IDX, toNodes:toNodes, loadFor:ctx.loadFor,
-                 alpha:SeatModel.ALPHA_DEFAULT, limit:20, maxRideMinutes:60 };
+                 alpha:SeatModel.ALPHA_DEFAULT, limit:20, maxRideMinutes:100, maxStops:55 };
       var sure=SeatRoute.boardingPointsTo(Object.assign({}, opts, {minP:0.95}));
       /* 100% 자리가 적을 수 있다(강남역 아침처럼). 그럴 때 빈 화면을 주지 않고
          「거의 앉는 자리」를 따로 묶어 보여 준다 — 다만 **섞지는 않는다.** */
@@ -1255,16 +1451,15 @@
             .filter(function(r){ return !sureKeys[r.routeId+'|'+r.dirIdx]; }).slice(0,8);
       box.innerHTML='';
       if(!sure.length && !likely.length){
-        box.innerHTML='<div class="card">이 시각엔 <b>'+esc(S.to.name)+'까지 앉아서 갈 수 있는 자리를 못 찾았습니다.</b><br>'
-          + '<span class="small">시각을 바꿔 보세요 — 같은 자리도 시각에 따라 크게 달라집니다.</span></div>';
+        box.innerHTML='<div class="card">이 시각에는 탈 때 앉을 확률이 70% 이상인 승차 지점을 찾지 못했습니다. 시각을 바꿔 보세요.</div>';
         return;
       }
       function head(t, sub){
         var h=document.createElement('div'); h.className='note small';
         h.innerHTML='<b>'+esc(t)+'</b>'+(sub?'<br>'+esc(sub):''); box.appendChild(h);
       }
-      if(sure.length){ head('여기서 타면 앉습니다', '거의 확실히 앉는 자리만'); sure.forEach(draw); }
-      if(likely.length){ head('거의 앉습니다', '앉을 확률 70% 이상 — 확실하진 않습니다'); likely.forEach(draw); }
+      if(sure.length){ head('앉을 가능성이 높은 곳'); sure.forEach(draw); }
+      if(likely.length){ head('함께 살펴볼 곳', '탈 때 앉을 확률 70% 이상'); likely.forEach(draw); }
 
       function draw(r){
         var ch=SeatModel.seatChance(r.pBoard);
@@ -1280,29 +1475,46 @@
           + r.stops+'정거장 · '+Math.round(r.rideMinutes)+'분 뒤 <b>'+esc(r.arriveName)+'</b> 도착'
           + (typeof r.boardMinutes==='number' ? ' · '+SeatInterp.hhmm(Math.round(r.boardMinutes))+'쯤 탑승' : '')
           + '</div>'
-          + '<div class="small" style="margin-top:6px">'+esc(r.seatText)+'</div>'
+          + '<div class="small" style="margin-top:6px">'+emptySeatText(r)+'</div>'
           + '<div style="margin-top:8px"><span class="phrase tone-'+ch.tone+'">● '+esc(ch.text)
-          + (ch.label?' · '+esc(ch.label):'')+'</span></div>';
+          + '</span></div>';
+        var use=document.createElement('button');
+        use.className='pickStation'; use.style.marginTop='10px'; use.textContent='여기서 출발하기';
+        use.addEventListener('click',function(){
+          var node=G.nodes[r.boardNode];
+          S.from={name:node.name,lat:node.lat,lon:node.lon,detail:'선택한 승차 지점'};
+          $('fromQ').value=node.name; refreshNext(); showPlaces(); findRoutes();
+        });
+        d.appendChild(use);
         box.appendChild(d);
       }
-    });
+    } catch(e){
+      if(mine!==seatSeq) return;
+      box.innerHTML='<div class="card">승차 지점을 불러오지 못했습니다. <button class="pickStation">다시 시도</button></div>';
+      box.querySelector('button').addEventListener('click',renderSeatable);
+    }
   }
 
   // ── 길찾기 ──────────────────────────────────────────────────────────────
   var findSeq=0;
-  function findRoutes(done){
+  async function findRoutes(done){
     if(!G || !S.from || !S.to) return;
     var mineF=++findSeq;
     nav(3);
     renderEditBar();
     if(setEdTime) setEdTime(S.minutes);
     $('edDay').value=S.dayType;
-    $('results').innerHTML='';
+    S.list=[]; S.picked=null; S.warnings=LOAD_WARN.slice();
+    $('typeTabs').hidden=true;
+    $('results').innerHTML=''; $('results').setAttribute('aria-busy','true');
     $('listNote').textContent='길을 찾고 있습니다…';
     /* 지방이면 그 지역 조각을 먼저 받는다(D-113). 수도권만이면 즉시 지나간다.
        못 받아도 길찾기는 그대로 진행한다 — 그 지역 버스가 안 나올 뿐이다. */
-    ensureRegions([S.from].concat(S.via.filter(Boolean)).concat([S.to])).then(function(){
-    setTimeout(function(){
+    try {
+      var status=await ensureRegions([S.from].concat(S.via.filter(Boolean)).concat([S.to]));
+      if(status.indexOf(false)>=0) throw new Error('지역 자료');
+      await new Promise(function(resolve){setTimeout(resolve,20);});
+      if(mineF!==findSeq) return;
       var t0=Date.now();
       // 출발 → (경유…) → 도착. 구간마다 따로 찾아 이어 붙인다.
       var pts=[S.from].concat(S.via.filter(Boolean)).concat([S.to]);
@@ -1314,7 +1526,7 @@
           // 조금 더 걸어서 다른 노선을 타는 선택지까지 (D-94) — 걷는 시간은 정렬이 셈한다
           fromNodes:SeatRoute.nearbyPlus(G.nodes, pts[i].lat, pts[i].lon, IDX),
           toNodes:SeatRoute.nearbyPlus(G.nodes, pts[i+1].lat, pts[i+1].lon, IDX),
-          maxTransfers:2, walkSpeed:S.walk
+          maxTransfers:2, walkSpeed:S.walk, service:SERVICE,dayType:S.dayType,minutes:S.minutes
         }));
       }
       var empty=segs.findIndex(function(x){ return !x.length; });
@@ -1328,132 +1540,229 @@
       }
       var names={};
       segs.forEach(function(list){ list.forEach(function(j){
-        j.legs.forEach(function(l){ if(l.kind!=='subway') names[l.routeName]=1; }); }); });
-      preloadBus(Object.keys(names)).then(function(){
+        j.legs.forEach(function(l){
+          var route=G.routes[l.routeIdx];
+          if(l.kind!=='subway' && route.stops && !route.reserved) names[l.routeName]=1;
+        }); }); });
+      var failures=await preloadBus(Object.keys(names),function(){return mineF!==findSeq;});
         if(mineF!==findSeq) return;           // 그 사이 조건이 바뀌었다
-        var ctx={ graph:G, congestion:CONG, ride:RIDE, busCalib:CALIB, kindLoad:KINDLOAD, loadCalib:LOADCAL, firstLast:FIRSTLAST, waitAsStanding: !S.waitSit, busRouteOf:function(n){ return busCache[n]||null; },
-                  minutes:S.minutes, dayType:S.dayType, alpha:SeatModel.ALPHA_DEFAULT };
-        ctx.loadFor=SeatLoads.makeLoadFor(ctx);
-        segs.forEach(function(list){ list.forEach(function(j){ SeatRoute.evaluate(j, ctx); }); });
-        var ranked=segs.map(function(list){ return SeatRoute.rank(list); });
-        S.list = ranked.length===1 ? ranked[0]
-               : SeatRoute.rank(SeatRoute.combineVia(ranked, 3, {waitAsStanding: !S.waitSit}));
+        if(failures) S.warnings.push('버스 '+failures+'개 노선의 자료를 불러오지 못해 일부 결과는 차종 평균으로 계산했습니다.');
+        SeatLoads.clearCache();
+        var ctx=loadContext();
+        S.list=SeatRoute.rank(SeatRoute.combineVia(segs,3,ctx));
         S.viaNames = S.via.filter(Boolean).map(function(v){ return v.name; });
         renderList(Date.now()-t0);
       if (typeof done === 'function') done();
-      });
-    }, 30);
-    });   // ensureRegions (D-113)
+    } catch(e){
+      if(mineF!==findSeq) return;
+      $('listNote').textContent='경로를 계산하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+      $('results').innerHTML='<button class="primary">다시 길 찾기</button>';
+      $('results').querySelector('button').addEventListener('click',function(){findRoutes();});
+    } finally{
+      if(mineF===findSeq) $('results').setAttribute('aria-busy','false');
+    }
   }
 
+  function emptySeatText(l){
+    var which = l.kind==='subway' ? '한 칸' : '한 대';
+    return which+' '+l.seats+'석 중 예상 빈자리 <b>'+(l.emptySeats>0?'약 '+l.emptySeats+'석':'0석')+'</b>';
+  }
+  function journeyNote(j){
+    if(j.walkOnly || j.notRunning) return '';
+    var t=SeatInsights.minutes(j);
+    var unknown=j.legs.some(function(l){return l.unknown;});
+    var phrase=j.seatChance;
+    var msg=t.onSeat===0?'차 안에서 앉기 어려워요'
+      : '차 안에서 '+t.ride+'분 중 약 '+t.onSeat+'분 앉을 것으로 예상합니다.';
+    if(j.legs.some(function(l){return l.reserved;})) msg+=' 지정석은 예매한 경우입니다.';
+    var express=j.legs.some(function(l){return l.kind==='express';});
+    var averages=j.legs.filter(function(l){return l.kindAverage;}).map(function(l){return l.routeName;});
+    return (unknown?'<div class="note warn small">혼잡도를 모르는 구간은 차 안에서 서서 가는 것으로 계산했습니다.</div>'
+      :'<div class="small" style="margin-top:8px"><span class="phrase tone-'+phrase.tone+'">'+esc(msg)+'</span></div>')
+      +(express?'<div class="small muted">광역버스는 처음 오는 차에 빈자리가 있다고 가정했습니다. 만석이라 다음 차를 기다리는 시간은 제외했습니다.</div>':'')
+      +(averages.length?'<div class="muted small">'+esc(averages.join(' · '))+' 노선은 승하차 자료가 없어 같은 종류 버스의 평균으로 추정했습니다.</div>':'');
+  }
   function renderList(ms){
-    S.lastMs = ms;
-    /* 다니는 차가 하나도 없는 시각(심야 02시 등)이면 목록은 「참고용」이다 —
-       엔진은 notRunning 을 알지만 목록 카드가 조용하면 산 것처럼 읽힌다 (D-81). */
-    var allDead = S.list.length > 0 && S.list.every(function(j){ return j.notRunning || j.walkOnly; })
-      && S.list.some(function(j){ return j.notRunning; });
-    $('listNote').innerHTML = (allDead
-        ? '<b>이 시각에 다니는 차를 못 찾았습니다.</b> 아래 경로는 다니는 시간이 아니라 <b>참고용</b>입니다. '
-        : '<b>서는 시간이 짧은 순</b>으로 놓았습니다. 빠른 순이 아닙니다. ')
-      + '기다리는 시간은 앉아 있다고 가정해 계산했습니다.'
-      + ((S.viaNames && S.viaNames.length) ? ' <b>'+esc(S.viaNames.join(' · '))+'</b> 들렀다 갑니다.' : '');
+    S.lastMs=ms;
+    var allDead=S.list.length>0 && S.list.every(function(j){return j.notRunning;});
+    var mode=$('sortMode').value;
+    var rows=S.list.slice();
+    if(mode==='fast') rows.sort(function(a,b){return a.totalMinutes-b.totalMinutes || a.transfers-b.transfers;});
+    if(mode==='few') rows.sort(function(a,b){return a.transfers-b.transfers || a.totalMinutes-b.totalMinutes;});
+    var intro=mode==='seat'?'덜 서는 길을 먼저 보여 드립니다. 선택한 역을 지나는 경로도 위에 표시합니다.'
+      : mode==='fast'?'예상 도착 시각이 빠른 순입니다.':'환승 횟수가 같으면 먼저 도착하는 순입니다.';
+    $('listNote').innerHTML=(allDead?'<b>이 시각에 운행하는 경로를 찾지 못했습니다.</b> 아래 경로는 참고용입니다.':intro)
+      +' 대기 시간은 앉아서 보낸다고 가정했습니다.'
+      +((S.viaNames && S.viaNames.length)?' 경유지 <b>'+esc(S.viaNames.join(' → '))+'</b>에서 내려 바로 다음 구간으로 출발한다고 가정했습니다.':'')
+      +(S.warnings||[]).map(function(w){return '<div class="warn">'+esc(w)+'</div>';}).join('');
     renderTypeTabs();
     var box=$('results'); box.innerHTML='';
-    var shown = 0;
-    S.list.forEach(function(j, i){
-      var ty = jType(j);
-      if (S.typeFilter !== 'all' && ty !== S.typeFilter && ty !== 'walk') return;   // 걷기는 늘 보여 준다
+    var shown=0;
+    rows.forEach(function(j){
+      var ty=jType(j);
+      if(S.typeFilter!=='all' && ty!==S.typeFilter && ty!=='walk') return;
       shown++;
       var b=document.createElement('button');
-      b.className='journey' + (i===0?' top':'');
-      var chain = j.walkOnly
-        ? '<span class="pill walk">🚶 걸어서</span>'
-        : j.legs.map(function(l){
-            return legPill(l.routeName, l.kind);
-          }).join('<span class="arrow">→</span>');
-      var ph = j.walkOnly ? { tone:'best', text:'걸어서 갑니다', label:'' } : j.seatChance;
-      var waitSum = j.walkOnly ? 0
-        : j.legs.reduce(function(a,l){ return a+(l.waitMinutes||0); }, 0);
-      var fareShort = (!j.walkOnly && window.SeatFare && j.fare && j.fare.total != null)
-        ? ' · 💳 ' + (j.fare.approx ? '약 ' : '') + j.fare.total.toLocaleString('ko-KR') + '원' : '';
-      var sub = j.walkOnly
-        ? '전체 '+Math.round(j.totalMinutes)+'분 · '+fmtM(j.walkMeters)+' 걷기'
-        : '전체 '+Math.round(j.totalMinutes)+'분 = 걷는 시간 '+Math.round(j.walkMinutes)
-          +'분 + 기다림 '+Math.round(waitSum)+'분 + 타기 '+Math.round(j.rideMinutes)
-          +'분 · 환승 '+j.transfers+'회'+fareShort;
-      b.innerHTML =
-        '<span class="typeTag ' + TYPE_DEF[ty].cls + '">' + TYPE_DEF[ty].tag + '</span>' +
-        /* 목록 순서 밖에서 얹은 카드는 이유를 밝힌다 (D-90) — 「서는 시간 순」이라 말해 놓고
-           슬쩍 끼워 넣으면 목록을 못 믿게 된다. */
-        (j.appended === 'fast' ? '<span class="typeTag t-walk">⚡ 빠른 길</span>'
-         : j.appended === 'line' ? '<span class="typeTag t-walk">🚉 이 역 노선</span>' : '') +
-        (j.badge?'<div class="badge">'+esc(j.badge)+'</div>':'') +
-        /* 안 다니는 시각의 카드는 맨 위에 크게 알린다 — 상세에만 적으면 목록이 거짓말한다 (D-81) */
-        (j.notRunning?'<div class="note warn">그 시각에는 다니지 않는 노선입니다 — 참고용</div>':'') +
-        /* 네 지표 머리기사 (D-75) + 작은 분해 줄 */
-        metricsLine(j) +
-        (j.walkOnly?'':'<div class="muted small" style="margin-top:2px">'+standSuffix(j)+'</div>') +
-        '<div class="chain">'+chain+'</div>' +
-        '<div class="muted small">'+sub+'</div>' +
-        /* 「서서 24분」과 「앉을 확률 92%」가 나란히 있으면 모순처럼 읽힌다.
-           둘 다 맞는 말이다 — 앉게 되기까지 24분을 서 있는 것이다.
-           사양서 6.2-⑤ 가 경고한 「정렬 키와 문구가 어긋나 보이는」 바로 그 자리라 한 줄을 붙인다. */
-        '<div style="margin-top:9px"><span class="phrase tone-'+ph.tone+'">● '+esc(ph.text)
-        + (ph.label?' · '+esc(ph.label):'') + '</span>'
-        /* 반올림은 **한 번만** — 타는분·서는분을 따로 반올림하면 합이 1분 어긋난다(사용자가 잡았다).
-           앉는분 = 반올림(타는) − 반올림(서서) 로 유도해 머리기사와 항상 합이 맞게 한다. */
-        + (j.walkOnly ? '' : ' <span class="muted small">(타는 '+Math.round(j.rideMinutes)
-          +'분 중 '+Math.max(0,Math.round(j.rideMinutes)-Math.round(j.vehicleStandingMinutes))+'분)</span>')
-        + '</div>'
-        ;
-      b.addEventListener('click', function(){ S.picked=j; renderDetail(); nav(4); });
+      b.className='journey'+(shown===1 && !j.notRunning?' top':'');
+      var chain=j.walkOnly?'<span class="pill walk">걸어서</span>':j.legs.map(function(l){
+        return legPill(l.routeName,l.kind);
+      }).join('<span class="arrow">→</span>');
+      var fareShort=j.fare && j.fare.total!=null
+        ? ' · '+(j.fare.approx?'약 ':'')+j.fare.total.toLocaleString('ko-KR')+'원':'';
+      var t=SeatInsights.minutes(j);
+      var sub=j.walkOnly?fmtM(j.walkMeters)+' 걷기'
+        : '걷기 '+t.walk+'분 · 대기 '+t.wait+'분 · 탑승 '+t.ride+'분 · 환승 '+j.transfers+'회'+fareShort;
+      var first=j.legs[0], firstNote='';
+      if(first && !first.reserved && first.pBoard!=null && !j.notRunning){
+        firstNote='<div class="small" style="margin-top:8px"><b>'+esc(first.fromName)+'</b>에서 '
+          +esc(SeatModel.seatChance(first.pBoard).text)+'</div>';
+      }
+      b.innerHTML='<span class="typeTag '+TYPE_DEF[ty].cls+'">'+TYPE_DEF[ty].tag+'</span>'
+        +(j.badge && !j.notRunning?'<span class="badge">'+esc(j.badge)+'</span>':'')
+        +(j.notRunning?'<div class="note warn">이 시각은 운행 시간 밖으로 추정됩니다. 참고용 경로입니다.</div>':'')
+        +'<div class="chain">'+chain+'</div>'+metricsLine(j)
+        +'<div class="muted small">'+sub+'</div>'+firstNote+journeyNote(j);
+      b.addEventListener('click',function(){ S.picked=j; nav(4); });
       box.appendChild(b);
     });
-    if (!shown){
-      var d = document.createElement('div');
-      d.className = 'card';
-      d.innerHTML = '이 유형의 경로가 없습니다. <b>전체</b> 탭을 눌러 보세요.';
-      box.appendChild(d);
-    }
+    if(!shown) box.innerHTML='<div class="card">이 조건에 맞는 경로가 없습니다. 다른 유형이나 시간을 선택해 주세요.</div>';
   }
 
   function walkRow(icon, text){ return '<div class="walkrow"><span>'+icon+'</span><span>'+text+'</span></div>'; }
 
+  function serviceNote(l){
+    var r=G.routes[l.routeIdx], s=r.stops && r.stops[l.dirIdx], hint='';
+    if(!s || l.notRunning) return '';
+    if(r.id==='S7' && l.dirIdx===0 && l.fromPos<=s.indexOf('온수') && l.toPos>s.indexOf('온수'))
+      hint='석남행을 타세요. 온수행은 '+esc(l.toName)+'까지 가지 않습니다.';
+    if(r.line==='5' && l.dirIdx===0 && l.fromPos<=s.indexOf('강동') && l.toPos>s.indexOf('강동'))
+      hint=(l.toPos<=s.indexOf('상일동')?'상일동행 또는 하남검단산':esc(s[s.length-1]))+'행을 타세요. 강동역에서 두 갈래로 나뉩니다.';
+    if(r.id==='S1-인천직통' && l.dirIdx===0 && l.toPos>s.indexOf('구로'))
+      hint='구로역에서 인천 쪽으로 가는 열차를 타세요. 수원 방면 열차는 목적지까지 가지 않습니다.';
+    if(r.id==='S4' && l.dirIdx===1 && l.toPos>s.indexOf('불암산'))
+      hint='진접행을 타세요. 불암산행은 이 역까지 가지 않습니다.';
+    if(r.id==='SX-9호선') hint='일반열차 기준입니다. 급행열차는 일부 역에 서지 않습니다.';
+    if(r.id==='S7' && l.dirIdx===1 && l.toPos===s.length-1) hint='장암행을 타세요. 도봉산행은 장암역까지 가지 않습니다.';
+    return hint?'<div class="serviceHint small"><b>'+hint+'</b></div>':'';
+  }
+  function stationLabel(s){return /역$/.test(s)?s:s+'역';}
+  function sectionInfo(l){
+    var profile=l.profile;
+    if(!profile || !profile.length) return '';
+    var route=G.routes[l.routeIdx], drop=SeatInsights.easing(profile);
+    var capacity=route.capacity || 160, seatPct=Math.round(100*l.seats/capacity);
+    var hi=Math.max(100,Math.ceil(Math.max.apply(null,profile.map(function(p){return p.pct;}))/10)*10);
+    var firstRelaxed=profile.find(function(p,i){
+      return i>0 && !p.filled && p.pct<=seatPct && profile[0].pct>seatPct &&
+        profile[i+1] && !profile[i+1].filled && profile[i+1].pct<=seatPct;
+    });
+    var html='';
+    if(drop || firstRelaxed){
+      html+='<div class="relief small">';
+      if(drop) html+='<b>'+esc(stationLabel(drop.name))+'에서 혼잡도가 가장 많이 낮아집니다.</b> '
+        + '도착 전 '+drop.before+'% → 출발 후 '+drop.after+'%';
+      if(firstRelaxed) html+=(drop?'<br>':'')+esc(stationLabel(firstRelaxed.name))+'부터 두 구간 이상 혼잡도가 '+seatPct+'% 이하로 예상됩니다. 승객 수가 좌석 수와 비슷하거나 더 적은 수준입니다.';
+      html+='</div>';
+    }
+    var sources=[];
+    if(profile.some(function(p){return p.source==='seoul';})) sources.push('서울교통공사 2026년 9월');
+    if(profile.some(function(p){return p.source==='incheon';})) sources.push('인천교통공사 2026년 4~6월');
+    if(profile.some(function(p){return p.modeled;})) sources.push('승하차 기반 추정');
+    html+='<details class="insight sectionInfo"><summary>구간별 혼잡도 <small>'+profile.length+'개 구간</small></summary>'
+      +'<p class="muted">각 역에서 다음 역으로 갈 때의 예상 혼잡도입니다. 정원 대비 승객 수가 약 '+seatPct
+      +'%면 승객 수와 좌석 수가 비슷합니다. 실제 빈자리는 칸마다 다릅니다.</p>'
+      +'<p class="muted small">'+esc(sources.join(' · '))+'</p>';
+    profile.forEach(function(p,i){
+      var label=p.filled?'인접 자료로 보완':p.modeled?'추정':p.source==='incheon' && route.id==='S7'?'인천교통공사':'';
+      html+='<div class="profileRow'+(drop && drop.name===p.name?' highlight':'')+'">'
+        +'<time>'+clockText(p.time)+'</time><span>'+esc(p.name)+' → '+esc(p.next)
+        +(label?'<small class="sourceBadge">'+esc(label)+'</small>':'')+'</span>'
+        +'<span class="barTrack" aria-hidden="true"><i class="'+(p.pct>=100?'crowded':p.pct>seatPct?'busy':'')
+        +'" style="width:'+Math.max(1,100*p.pct/hi).toFixed(1)+'%"></i></span><strong>'+Math.round(p.pct)+'%</strong></div>';
+    });
+    html+='</details>';
+    var prior=SeatInsights.upstream(loadContext(),l);
+    if(prior.length){
+      var current=SeatModel.seatChance(l.pBoard).percent;
+      var better=prior.find(function(x){return x.chance>=70 && x.chance>=current+10;});
+      html+='<details class="insight upstream"><summary>앞 역에서 타면?'
+        +(better?'<small>'+esc(better.name)+' '+better.chance+'%</small>':'')+'</summary>'
+        +'<p class="muted">같은 방향 열차를 앞 역에서 더 일찍 탄다고 가정한 비교입니다. 그 역까지 가는 시간은 포함하지 않았습니다. 열차마다 출발역과 도착역이 다를 수 있습니다.</p>'
+        +'<div class="prevRow muted"><span>승차역</span><span>위치</span><span>시각</span><span class="pct">착석</span></div>'
+        +'<div class="prevRow here"><b>'+esc(profile[0].name)+'</b><span>선택한 역</span><time>'+clockText(l.boardMinutes)
+        +'</time><strong>'+current+'%</strong></div>';
+      prior.forEach(function(x){
+        html+='<div class="prevRow"><span>'+esc(x.name)+(x.modeled?'<small class="sourceBadge">추정</small>':'')+'</span>'
+          +'<span>'+x.stops+'정거장 전</span><time>'+clockText(x.time)+'</time><strong>'+x.chance+'%</strong></div>';
+      });
+      html+='<p class="muted small">착석은 열차에 타자마자 앉을 확률입니다. 시각은 역 사이 소요 시간으로 계산했습니다.</p></details>';
+    }
+    return html;
+  }
+  function fillGgHistory(box){
+    var tags=box.querySelectorAll('[data-ggkey]');
+    if(!tags.length) return;
+    if(!GG_HISTORY) GG_HISTORY=getJSON('data/bus/gg-history.json').catch(function(){GG_HISTORY=null;return null;});
+    GG_HISTORY.then(function(doc){
+      if(!doc) return;
+      tags.forEach(function(tag){
+        var row=doc.cells[tag.dataset.ggkey];
+        if(!row) return;
+        tag.hidden=false;
+        tag.textContent='같은 요일 유형과 시간대에 이 방향으로 추정한 '+row[1]+'일간의 운행 기록 '+row[0]+'건 중 '+row[2]
+          +'건이 만석이었습니다. 노선 전체의 과거 기록이라 이 정류장의 현재 빈자리와는 다를 수 있습니다.';
+      });
+    });
+  }
+
   function renderDetail(){
     var j=S.picked, d=$('detail');
+    var points=[S.from].concat(S.via.filter(Boolean),[S.to]), part=0;
+    function walkText(a,b,meters,mins){
+      return walkRow('🚶',esc(a)+' → '+esc(b)+' · '+fmtM(meters)+' · 약 '+Math.round(mins)+'분 걷기');
+    }
+    function viaWalks(upto){
+      var h='';
+      while(j.via && part<upto){
+        var piece=j.parts[part], at=points[part+1];
+        if(piece.walkOnly) h+=walkText(points[part].name,at.name,piece.walkMeters,piece.walkMinutes);
+        else if(piece.endWalkMeters>25) h+=walkText(piece.legs[piece.legs.length-1].toName,at.name,
+          piece.endWalkWalked,SeatTransfer.walkMinutes(piece.endWalkMeters,S.walk));
+        part++;
+        if(part<j.parts.length) h+=walkRow('📍','<b>'+esc(at.name)+' 경유</b>');
+      }
+      return h;
+    }
     var html = metricsLine(j)
       + '<div class="muted small" style="margin:2px 0 4px">'+standSuffix(j)+'</div>';
 
     if(j.walkOnly){
       html += '<div class="muted small" style="margin-bottom:14px">전체 '+Math.round(j.totalMinutes)+'분</div>'
-        + walkRow('🚶', esc(S.from.name)+' 에서 '+esc(S.to.name)+' 까지 '+fmtM(j.walkMeters)
-                  +' · 약 '+Math.round(j.totalMinutes)+'분')
-        + '<div class="note">차를 타지 않고 걸어가는 길입니다. 걷는 거리는 직선거리에 '
-        + '실제 도로를 도는 만큼(×'+SeatTransfer.WALK_DETOUR+')을 곱한 값입니다.</div>';
+        + (j.via ? viaWalks(j.parts.length) : walkText(S.from.name,S.to.name,j.walkMeters,j.totalMinutes))
+        + '<div class="note">도보 거리는 직선거리의 '+SeatTransfer.WALK_DETOUR+'배로 추정했습니다.</div>';
       d.innerHTML=html; showMap(j); return;
     }
 
-    var waitSum = j.legs.reduce(function(a,l){ return a+(l.waitMinutes||0); }, 0);
-    /* 요금(D-111) — 대략값이라 「약」을 붙인다(fareText 가 붙여 준다). 못 구하면 줄을 안 넣는다. */
+    var t=SeatInsights.minutes(j);
     var fareLine = (window.SeatFare && j.fare) ? SeatFare.fareText(j.fare) : null;
-    html += '<div class="muted small">전체 '+Math.round(j.totalMinutes)+'분 = 걷는 시간 '
-      + Math.round(j.walkMinutes)+'분 + 기다림 '+Math.round(waitSum)+'분 + 타기 '
-      + Math.round(j.rideMinutes)+'분 · 환승 '+j.transfers+'회'
-      + (fareLine ? ' · 💳 '+fareLine : '')+'</div>'
-      + '<div style="margin:8px 0 14px"><span class="phrase tone-'+j.seatChance.tone+'">● '
-      + esc(j.seatChance.text) + (j.seatChance.label?' · '+esc(j.seatChance.label):'')
-      + '</span> <span class="muted small">(타는 '+Math.round(j.rideMinutes)+'분 중 '
-      + Math.max(0,Math.round(j.rideMinutes)-Math.round(j.vehicleStandingMinutes))+'분 — 가다가 앉는 것까지 셈)</span></div>'
-      ;
+    html += '<div class="muted small">전체 '+t.total+'분 = 걷기 '+t.walk+'분 + 대기 '+t.wait
+      +'분 + 탑승 '+t.ride+'분 · 환승 '+j.transfers+'회'
+      + (fareLine ? ' · '+esc(fareLine) : '')+'</div>'
+      + (j.notRunning ? '<div class="note warn">운행 시간 밖으로 추정되는 경로입니다. 첫차·막차를 확인해 주세요.</div>':'')
+      + journeyNote(j);
     // 도착지가 그 역 자체면 「충무로역 → 충무로역 0m 걷기」가 나온다. 그런 줄은 안 그린다.
-    if (j.startWalkMeters > 25)
+    if (!j.via && j.startWalkMeters > 25)
       html += walkRow('🚶', esc(S.from.name)+' → '+esc(j.legs[0].fromName)+' 까지 '
         + fmtM(j.startWalkWalked)+' · '+Math.round(SeatTransfer.walkMinutes(j.startWalkMeters,S.walk))+'분 걷기');
 
-    var anyEstimate=false;
     j.legs.forEach(function(l, i){
-      if(l.estimated) anyEstimate=true;
-      if(l.afterVia) html += walkRow('📍', '<b>경유지에 들렀다 다시 탑니다</b>');
+      if(j.via && (l.afterVia || !i)){
+        html+=viaWalks(l.partIndex);
+        var piece=j.parts[l.partIndex];
+        if(piece.startWalkMeters>25) html+=walkText(points[l.partIndex].name,l.fromName,
+          piece.startWalkWalked,SeatTransfer.walkMinutes(piece.startWalkMeters,S.walk));
+      }
+      else if(l.samePlatform) html+=walkRow('🚇','<b>'+esc(l.fromName)+'</b>에서 같은 방향의 '+esc(l.headsign)+' 열차로 갈아타세요.');
       else if(i>0) html += walkRow('🚶', l.walkFromPrev > 60
         /* 근처 정류장으로 걸어서 갈아타는 경우(D-90) — 거리를 밝힌다. 「같은 역 안」과 다르다. */
         ? '<b>'+esc(l.fromName)+'</b> 까지 '+fmtM(SeatTransfer.walkDistance(l.walkFromPrev))
@@ -1463,7 +1772,7 @@
       /* 환승 승차위치(D-116) — 어느 칸에서 내리면 갈아타는 길이 가장 짧은지.
          통로를 덜 걷는 것이 곧 서서 버티는 시간이 주는 것이라 이 앱의 일이다.
          원천이 109역뿐이라 없는 환승이 많다 — 못 찾으면 줄을 아예 안 그린다. */
-      if(i>0 && TPOS && window.SeatTransferPos){
+      if(i>0 && !l.samePlatform && !l.afterVia && TPOS && window.SeatTransferPos){
         var tp = SeatTransferPos.forTransfer(TPOS, G, j.legs[i-1], l);
         var tpTxt = tp && SeatTransferPos.text(tp);
         if(tpTxt) html += walkRow('🚪', tpTxt);
@@ -1475,11 +1784,13 @@
         + '<span class="mapIco" aria-hidden="true">🗺</span></button>'
         + ' <span class="tag">'+esc(l.headsign)+'</span>'
         + (l.direction?'<span class="tag">'+esc(l.direction)+'</span>':'')+'</h3>'
-        + '<div class="muted small">'+esc(l.fromName)+' → '+esc(l.toName)+' · '+l.stops+'정거장 · '
+        + '<div class="muted small">'+esc(l.fromName)+' → '+esc(l.toName)+' · '+(l.stationCount || l.stops)+'정거장 · '
         + Math.round(l.rideMinutes)+'분 (기다림 '+l.waitMinutes+'분)'
-        + (typeof l.boardMinutes==='number'
-            ? ' · <b>'+SeatInterp.hhmm(Math.round(l.boardMinutes))+'쯤 탑니다</b>' : '')+'</div>'
+        + (!l.notRunning && typeof l.boardMinutes==='number'
+            ? '<br><b>'+clockText(l.boardMinutes)+' 탑승 → '+clockText(l.boardMinutes+l.rideMinutes)+' 하차 예정</b>' : '')+'</div>'
+        + serviceNote(l)
         + (l.outOfRange ? '<div class="note warn">'+esc(l.outOfRange)+'</div>' : '');
+      if(rtParamsFor(l)) html += '<div class="rtNow small muted" role="status" data-leg="'+i+'">실시간 도착 정보 확인 중…</div>';
       /* 지정석(KTX·SRT·고속·시외버스)은 확률로 말하지 않는다 — 표가 곧 좌석이다.
          대신 「매진이면 못 탄다」를 같이 말해야 절반만 말하는 것이 아니게 된다(D-107). */
       if(l.reserved){
@@ -1491,29 +1802,22 @@
              + (extra.length ? ' <b class="small">'+esc(extra.join(' · '))+'</b>' : '')
              + ' <span class="muted small">매진이면 탈 수 없습니다 · 실시간 잔여석은 예매처에서 확인하세요</span></div>';
       }
-      if(l.seatText){
-        /* 버스의 좌석 수는 실측이 아니라 추정이다(승하차 실측 + 배차 가정).
-           「2자리 비어 있습니다」라고 단정했더니 그 숫자 하나로 전체를 못 믿게 됐다 —
-           추정이면 추정이라고 그 자리에 바로 말한다.
-           ★ 「하루 평균」이라고 쓰지 말 것 (2026-09-10 사용자 지적) ★
-           그렇게 적었더니 「24시간 통틀어 평균이면 아침 첨두가 안 보이니 쓸모없다」로 읽혔다.
-           실제로는 **타는 그 시각의 승하차**를 쓴다(월곡동신 07시 17.5명 / 12시 13.9명 /
-           22시 5.4명 — 시간마다 다르다) + 요일·시간 보정(D-54·D-64)까지 한다.
-           문구가 우리 계산을 스스로 깎아내리고 있었다. 시각을 그대로 밝힌다. */
-        /* 「8시대」가 아니라 **탈 시각 그대로** 말한다 (D-119) — 07:05 와 07:55 는 다른데
-           한 시간을 통으로 부르면 그 차이를 없는 것처럼 말하게 된다. 원천은 1시간 칸이고
-           그 사이는 이어서 쓰므로(보간) 「무렵」이라고 밝힌다. */
-        var hh = (typeof l.boardMinutes === 'number')
-          ? SeatInterp.hhmm(Math.round(l.boardMinutes)) + ' 무렵' : '이 시각';
-        html += '<div class="small" style="margin-top:7px">'+esc(l.seatText)
-          + (l.estimated ? ' <span class="muted">— '
-              + esc(/되짚/.test(l.why||'') ? '이 지역은 혼잡도 실측이 없어 승하차 인원에서 되짚은 값입니다'
-                                           : hh + ' 승·하차 실측(1시간 단위를 이어 쓴 값)이라, 같은 시각에도 차마다 다릅니다') + '</span>' : '')
-          + '</div>' + seatGrid(l);
+      else if(l.seatText){
+        var reason='';
+        if(l.kind==='subway' && l.profile){
+          var start=l.profile[0];
+          reason=start.filled?'인접 자료로 보완한 값입니다.':start.modeled?'승하차 자료로 추정한 값입니다.':
+            (start.source==='incheon'?'인천교통공사 4~6월':'서울교통공사 9월')+' 혼잡도 통계 기준입니다.';
+        }else if(l.kindAverage){
+          reason='이 노선의 승하차 자료가 없어 같은 종류 버스의 시간대별 평균을 썼습니다.';
+        }else{
+          reason='정류장별 시간대 승하차 인원과 배차 간격으로 추정했습니다.';
+        }
+        html += '<div class="small" style="margin-top:9px">'+emptySeatText(l)
+          +'<div class="muted">'+esc(reason)+'</div></div>'+seatGrid(l);
         var p=SeatModel.seatChance(l.pSeated);
-        html += '<div><span class="phrase tone-'+p.tone+'">● '+esc(p.text)
-             + (p.label?' · '+esc(p.label):'')
-             + '</span> <span class="muted small">이 구간 차 안 서는 시간 '+Math.round(l.standingMinutes)+'분</span></div>';
+        html += '<div><span class="phrase tone-'+p.tone+'">'+esc(p.text)
+          +'</span> <span class="muted small">차 안에서 약 '+Math.round(l.standingMinutes)+'분 서서 갑니다.</span></div>';
         /* 탈 때는 못 앉아도 가다가 사람이 많이 빠지면 자리가 난다 — 그것도 알려야 한다
            (2026-09-04 사용자 지시). 「서서 가는 시간」에는 이미 반영돼 있다. */
         /* 「가다가 앉을 가능성 91%」만 던지면 못 믿는다 — **어디쯤에서** 앉게 되는지까지
@@ -1544,32 +1848,33 @@
           html += '<div><button class="whenSeat" aria-expanded="false">언제쯤 앉게 되나요? ▾</button>'
                + '<div class="whenBody small" hidden>' + whereTxt + '</div></div>';
         }
+        if(l.kind==='subway') html+=sectionInfo(l);
       } else if(l.notRunning){
-        html += '<div class="note warn">그 시각에는 이 노선이 다니지 않습니다.</div>';
+        html += '<div class="note warn">'+esc(l.estimateWhy || '이 시각은 운행 시간 밖으로 추정됩니다.')+'</div>';
       } else {
-        html += '<div class="note">이 노선의 혼잡 자료가 없어 앉을 수 있을지 알 수 없습니다. '
-             + '모르는 구간은 <b>서서 간다고 보고</b> 계산했습니다.</div>';
+        html += '<div class="note">혼잡도 자료가 부족해 앉을 확률을 계산할 수 없습니다. '
+             + '이 차를 타는 동안은 <b>계속 서서 간다고 가정했습니다.</b></div>';
       }
       /* 실시간 도착(D-110) — 위의 확률은 「그 시각의 평균」이고, 이 줄은 「지금 이 순간」이다.
          경기 광역버스는 남은 좌석 수 그 자체가 온다. 못 받으면 줄째 접는다(덤이니까). */
-      var rt = rtParamsFor(l);
-      if (rt) html += '<div class="rtNow small muted" data-rtkind="'+rt.kind+'" data-rtq="'+rt.q
-                    + '" data-rtroute="'+esc(rt.match)+'">지금 도착 정보 확인 중…</div>';
+      if(/^GG-GGB/.test(l.routeId) && Number.isFinite(l.boardMinutes)){
+        var ggKey=[l.routeId.slice(6),l.dirIdx,S.dayType,Math.floor((l.boardMinutes%1440)/60)].join('|');
+        html+='<div class="note small" hidden data-ggkey="'+esc(ggKey)+'"></div>';
+      }
       html += '</div>';
     });
-    if (j.endWalkMeters > 25)
+    if(j.via) html+=viaWalks(j.parts.length);
+    if (!j.via && j.endWalkMeters > 25)
       html += walkRow('🚶', esc(j.legs[j.legs.length-1].toName)+' → '+esc(S.to.name)+' 까지 '
         + fmtM(j.endWalkWalked)+' · '+Math.round(SeatTransfer.walkMinutes(j.endWalkMeters,S.walk))+'분 걷기');
 
-    html += '<div class="note">지하철 혼잡도는 서울교통공사 실측(30분 단위), 버스는 정류장별 승·하차 실측(1시간 단위)입니다. '
-      + '실측이 없는 수도권 광역전철·지방 도시철도는 승하차 인원에서 되짚은 추정이며 경로에 「추정」으로 표시됩니다. '
-      + '그 사이 값은 부드럽게 이은 예상값입니다. 도보는 직선거리에 ×'+SeatTransfer.WALK_DETOUR+'를 곱해 잡았습니다. '
-      + '지도의 걷는 길과 버스 길은 실제 도로를 따라 그립니다(지하철은 선로라 역 사이를 곧게 잇습니다).';
-    if(anyEstimate) html += '<br><b>차 한 대에 몇 명인지는 추정입니다</b> — 노선별 인가 배차간격으로 나누고, '
-      + '요일·시간대 쏠림은 버스 구간 실측(T-DATA 재차인원)으로 맞춘 값입니다. '
-      + '같은 시각에도 차마다 붐빔이 다른 것(예: 8대 중 3대만 만원)은 아직 공개 자료가 없어 근사로 담았습니다.';
-    html += '</div>';
+    html+='<div class="note small">앉는 시간에는 이동 중 자리가 나서 앉는 시간도 포함합니다. 정류장과 승강장에 실제로 앉을 자리가 있는지는 확인하지 않습니다. '
+      +'혼잡도와 빈자리는 과거 자료를 바탕으로 한 예상치입니다. 도보 거리는 직선거리의 '+SeatTransfer.WALK_DETOUR+'배로 계산합니다.</div>';
+    if(j.legs.some(function(l){return l.scheduledWait;})){
+      html+='<div class="note small">지하철 대기 시간은 2025년 9월 참고 시간표에서 이 구간을 가는 보통열차 배차 간격의 절반으로 잡았습니다. 실제 출발 시각은 달라질 수 있습니다.</div>';
+    }
     d.innerHTML=html;
+    fillGgHistory(d);
     fillRealtime(d);
     showMap(j);
   }
@@ -1577,27 +1882,15 @@
   /* ── 실시간 버스 도착 (D-110) ───────────────────────────────────────────
      확률(통계)과 실시간(지금)은 딴 것이다 — 줄 끝에 「— 실시간」을 붙여 가른다.
      프록시·공공 API 어느 쪽이 못 답해도 앱은 멀쩡해야 하므로 실패는 전부 조용히 접는다. */
-  /* 수도권 실시간 도착 API 의 노선 번호(subwayId) — 서울 열린데이터 규격.
-     ★ 지하철 실시간 「혼잡」은 이제 공개 원천이 없다 ★ (SK 퍼즐 실시간판 2025-11 종료,
-     살아 있을 때도 2·3호선뿐) — 그래서 지하철은 도착시간만 실시간으로 얹는다. */
-  var RT_SUBWAY_ID = { '1': '1001', '1호선(인천 방면)': '1001', '경원선': '1001',
-    '2': '1002', '3': '1003', '4': '1004', '5': '1005', '6': '1006',
-    '7': '1007', '7호선(연장)': '1007', '8': '1008', '8호선(연장)': '1008',
-    '9호선': '1009', '경의중앙선': '1063', '경의중앙선(청량리~지평)': '1063',
-    '인천국제공항선': '1065', '경춘선': '1067', '수인분당선': '1075', '신분당선': '1077',
-    '경강선': '1081', '우이신설선': '1092', '서해선': '1093', '신림선': '1094' };
-  var RT_UPDN = { '상선': '상행', '하선': '하행', '내선': '내선', '외선': '외선' };
-
+  // 실시간 도착 정보는 각 역의 화면 표시명과 조회명이 달라 OA-12764 역명 표로 찾는다.
   function rtParamsFor(l){
-    if (!RT_PROXY || l.reserved) return null;
+    if (!RT_PROXY || l.reserved || l.notRunning || l.boardMinutes==null) return null;
+    var now=SeatInsights.nowKorea(Date.now(),HOLIDAYS,false);
+    if(S.dayType!==now.dayType || Math.abs(l.boardMinutes-now.minutes)>30) return null;
     var route = G.routes[l.routeIdx];
     if (l.kind === 'subway'){
-      var sid2 = RT_SUBWAY_ID[route && route.line ? route.line : ''];
-      var updn = RT_UPDN[l.direction || ''];
-      if (!sid2 || !updn || !l.fromName) return null;
-      var nm2 = String(l.fromName).replace(/\(.*?\)/g, '').trim();
-      return { kind: 'subway', q: 'station=' + encodeURIComponent(nm2),
-               match: sid2 + '|' + updn };
+      var query=SeatInsights.arrivalQuery(SERVICE,route,l);
+      return query?{kind:'subway',q:'station='+encodeURIComponent(query.station),match:query}:null;
     }
     if (!route || !route.stops || !route.stops[l.dirIdx]) return null;
     var sid = route.stops[l.dirIdx][l.fromPos];
@@ -1662,38 +1955,49 @@
     }
     return null;
   }
-  function rtTextSubway(doc, match){
+  function rtTextSubway(doc, match, leg){
     var list = doc && doc.realtimeArrivalList;
     if (!list) return null;
     if (!Array.isArray(list)) list = [list];
-    var sid = match.split('|')[0], updn = match.split('|')[1];
     var got = [];
     for (var i = 0; i < list.length && got.length < 2; i++){
       var x = list[i];
-      if (String(x.subwayId) !== sid || String(x.updnLine) !== updn) continue;
+      if(!SeatInsights.matchesArrival(match,x,G.routes[leg.routeIdx],leg)) continue;
       var msg = String(x.arvlMsg2 || '').replace(/\[(\d+)\]번째 전역.*/, '$1정거장 전');
       if (!msg) continue;
-      got.push(esc(msg) + (x.bstatnNm ? ' <span class="muted">' + esc(x.bstatnNm) + '행</span>' : ''));
+      got.push((x.bstatnNm ? '<b>' + esc(x.bstatnNm) + '행</b> · ' : '') + esc(msg));
     }
     if (!got.length) return null;
-    return '<b>지금</b> ' + got[0] + (got[1] ? ' <span class="muted">(다음 ' + got[1] + ')</span>' : '')
-         + ' <span class="muted">— 실시간</span>';
+    return '<div class="muted">실시간 도착 정보</div>' + got[0] + (got[1] ? '<br>다음 ' + got[1] : '');
   }
   function fillRealtime(box){
     var els = box.querySelectorAll ? box.querySelectorAll('.rtNow') : [];
-    Array.prototype.forEach.call(els, function(el){
-      var kind = el.getAttribute('data-rtkind');
-      fetch(RT_PROXY + '?kind=' + kind + '&' + el.getAttribute('data-rtq'))
-        .then(function(r){ if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-        .then(function(doc){
-          var name = el.getAttribute('data-rtroute');
-          var txt = kind === 'gg' ? rtTextGg(doc, name)
-                  : kind === 'subway' ? rtTextSubway(doc, name)
-                  : rtTextSeoul(doc, name);
-          if (txt) { el.innerHTML = txt; el.classList.remove('muted'); }
-          else el.hidden = true;             // 지금 오는 차가 없으면 빈 줄을 안 남긴다
-        })
-        .catch(function(){ el.hidden = true; });
+    Array.prototype.forEach.call(els,function(el){
+      var leg=S.picked.legs[Number(el.dataset.leg)];
+      function update(){
+        var rt=rtParamsFor(leg);
+        if(!rt){el.hidden=true;return;}
+        el.setAttribute('aria-busy','true');
+        el.textContent='실시간 도착 정보 확인 중…';
+        getJSON(RT_PROXY+'?kind='+rt.kind+'&'+rt.q,7000)
+          .then(function(doc){
+            var txt=rt.kind==='gg'?rtTextGg(doc,rt.match)
+              :rt.kind==='subway'?rtTextSubway(doc,rt.match,leg):rtTextSeoul(doc,rt.match);
+            var at=SeatInsights.nowKorea(Date.now(),HOLIDAYS,false);
+            if(!el.isConnected) return;
+            el.classList.remove('muted');
+            el.innerHTML=(txt || '지금은 이 구간의 도착 정보가 없습니다.')
+              +'<div class="stamp muted"><span>'+clockText(at.minutes)+' 조회</span>'
+              +'<button type="button">다시 조회</button></div>';
+            el.querySelector('button').addEventListener('click',update);
+          })
+          .catch(function(){
+            if(!el.isConnected) return;
+            el.innerHTML='도착 정보를 불러오지 못했습니다. <button type="button">다시 조회</button>';
+            el.querySelector('button').addEventListener('click',update);
+          }).finally(function(){el.setAttribute('aria-busy','false');});
+      }
+      update();
     });
   }
 
@@ -1742,10 +2046,24 @@
       cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
     };
     o.req = function(){ if (!o.raf) o.raf = requestAnimationFrame(function(){ o.raf = 0; o.draw(); }); };
+    var labelBoxes=[];
     function label(x, y, text, color){
       var d = dpr();
       cx.font = '600 ' + (12.5 * d) + 'px "Segoe UI",Pretendard,sans-serif';
       var w = cx.measureText(text).width, h = 20 * d, pad = 7 * d;
+      if (x<0 || y<0 || x>cv.width || y>cv.height) return;
+      var half=w/2+pad, top=y-10-h;
+      for(var i=0;i<5;i++){
+        var ty=top+[0,38,-26,64,-52][i]*d;
+        var right=cv.width-(ty<110*d?66:4)*d;
+        if(ty<3*d || ty+h>cv.height-3*d || right-4*d < 2*half) continue;
+        var tx=Math.max(half+4*d,Math.min(right-half,x));
+        if(labelBoxes.some(function(b){return b[0]<tx+half+2*d && b[2]>tx-half-2*d
+          && b[1]<ty+h+3*d && b[3]>ty-3*d;})) continue;
+        labelBoxes.push([tx-half,ty,tx+half,ty+h]);
+        x=tx; y=ty+h+10; break;
+      }
+      if(i===5) return;
       cx.fillStyle = 'rgba(255,255,255,.96)'; cx.strokeStyle = color; cx.lineWidth = 1.6 * d;
       cx.beginPath();
       if (cx.roundRect) cx.roundRect(x - w / 2 - pad, y - h - 10, w + pad * 2, h, 6);
@@ -1761,7 +2079,7 @@
       /* 타일 번호는 정수 배율에만 있다 — 두 손가락 확대(D-97)로 배율이 소수가 되면
          가장 가까운 정수 타일을 가져와 그 차이만큼 **늘려서** 그린다.
          선·이름표는 o.px 가 소수 배율을 그대로 쓰므로 손댈 것이 없다. */
-      var tz = Math.max(9, Math.min(18, Math.round(o.z)));
+      var tz = Math.max(5, Math.min(18, Math.round(o.z)));
       var k = Math.pow(2, o.z - tz);                 // 타일을 늘리는 배율
       var sc = 256 * Math.pow(2, tz), c = merc(o.lat, o.lon);
       var cxp = c.x * sc, cyp = c.y * sc, ts = 256 * d * k;
@@ -1796,6 +2114,7 @@
         cx.setLineDash(p.walk ? [1 * d, 9 * d] : []);
         cx.strokeStyle = p.color; cx.stroke(); cx.setLineDash([]);
       });
+      labelBoxes=[];
       o.geo.marks.forEach(function(mk){
         var q = o.px(mk.lat, mk.lon);
         cx.beginPath(); cx.arc(q.x, q.y, (mk.big ? 7 : 5) * d, 0, Math.PI * 2);
@@ -1814,12 +2133,12 @@
       var lo1 = Math.min.apply(null, lo), lo2 = Math.max.apply(null, lo);
       o.lat = (la1 + la2) / 2; o.lon = (lo1 + lo2) / 2;
       var d = dpr();
-      for (var z = 15; z >= 9; z--){
+      for (var z = 15; z >= 5; z--){
         o.z = z; var p1 = o.px(la2, lo1), p2 = o.px(la1, lo2);
         if (p2.x - p1.x < cv.width - 70 * d && p2.y - p1.y < cv.height - 70 * d) break;
       }
     };
-    o.zoom = function(dz){ o.z = Math.max(9, Math.min(18, o.z + dz)); o.req(); if (o.onMove) o.onMove(); };
+    o.zoom = function(dz){ o.z = Math.max(5, Math.min(18, o.z + dz)); o.req(); if (o.onMove) o.onMove(); };
     /* 화면의 한 점 ↔ 위경도 — 두 손가락 사이의 지점을 붙잡아 두려면 둘 다 필요하다(D-97). */
     function localXY(e){ var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     o.geoAt = function(sx, sy){
@@ -1859,7 +2178,7 @@
       if (pinch && q.length === 2){
         var mid = { x: (q[0].x + q[1].x) / 2, y: (q[0].y + q[1].y) / 2 };
         var r = Math.max(1, dist(q[0], q[1])) / pinch.d0;
-        o.z = Math.max(9, Math.min(18, pinch.z0 + Math.log(r) / Math.LN2));
+        o.z = Math.max(5, Math.min(18, pinch.z0 + Math.log(r) / Math.LN2));
         o.centerOn(pinch.geo, mid.x, mid.y);
         o.req(); if (o.onMove) o.onMove();
         return;
@@ -2009,15 +2328,25 @@
     var paths=[], marks=[];
     function node(i){ return G.nodes[i]; }
     function walkPath(a,b){
-      if(!a||!b) return;
+      if(!a||!b || (a.lat===b.lat && a.lon===b.lon)) return;
       var pth={pts:[[a.lat,a.lon],[b.lat,b.lon]], color:GRAY, walk:true};
       paths.push(pth);
       realWalk(DMAP, pth, a, b);        // 실제 보행 경로로 갈아 끼운다(D-95)
     }
     var prev = S.from ? {lat:S.from.lat, lon:S.from.lon} : null;
+    var stops=j.via?S.via.filter(Boolean):[], viaIndex=0;
+    function passVia(end){
+      while(viaIndex<end){
+        var place=stops[viaIndex++];
+        walkPath(prev,place);
+        marks.push({lat:place.lat,lon:place.lon,color:'#7250ac',big:true,label:'경유 '+viaIndex+' '+place.name});
+        prev=place;
+      }
+    }
     if(prev) marks.push({lat:prev.lat, lon:prev.lon, color:'#20242c', big:true,
-                         label:'출발 '+SeatInterp.hhmm(S.minutes)});
+                         label:'출발 '+clockText(S.minutes)});
     j.legs.forEach(function(l){
+      passVia(l.partIndex || 0);
       var arr=G.routes[l.routeIdx].dirs[l.dirIdx];
       var pts=[]; for(var p=l.fromPos;p<=l.toPos;p++){ var nd=node(arr[p]); pts.push([nd.lat,nd.lon]); }
       var a=node(arr[l.fromPos]), b=node(arr[l.toPos]);
@@ -2039,18 +2368,19 @@
         var sn=node(arr[l.fromPos+l.seatAtStops]);
         if(sn && typeof l.boardMinutes==='number')
           marks.push({lat:sn.lat, lon:sn.lon, color:GREEN,
-                      label:SeatInterp.hhmm(Math.round(l.boardMinutes+l.seatAtMinutes))+'쯤부터 앉을 듯'});
+                      label:clockText(l.boardMinutes+l.seatAtMinutes)+'쯤부터 앉을 듯'});
       } else {
         var pOne={pts:pts, color: l.pBoard===null ? GRAY : ORANGE};
         paths.push(pOne); road(pOne, pts, 'all');
       }
       marks.push({lat:a.lat, lon:a.lon, color:'#2a5bd7',
-                  label:l.routeName+(typeof l.boardMinutes==='number'?' '+SeatInterp.hhmm(Math.round(l.boardMinutes))+' 탑승':'')});
+                  label:l.routeName+(typeof l.boardMinutes==='number' && !l.notRunning?' '+clockText(l.boardMinutes)+' 탑승':'')});
     });
+    passVia(stops.length);
     if(S.to){
       walkPath(prev, {lat:S.to.lat, lon:S.to.lon});
       marks.push({lat:S.to.lat, lon:S.to.lon, color:'#20242c', big:true,
-                  label:'도착 '+SeatInterp.hhmm(Math.round(S.minutes+j.totalMinutes))});
+                  label:j.notRunning?'도착지':'도착 '+clockText(S.minutes+j.totalMinutes)});
     }
     return {paths:paths, marks:marks};
   }
@@ -2116,9 +2446,10 @@
     if (!arr || !arr.length) return;
     var pts = arr.map(function(n){ return [G.nodes[n].lat, G.nodes[n].lon]; });
     var A = G.nodes[arr[0]], B = G.nodes[arr[arr.length-1]];
-    var paths = [{ pts: pts, color: '#b9bfc9' }];       // 노선 전체 — 흐리게
+    var paths = [{ pts: route.loop?pts.slice(0,route.loop+1):pts, color: '#b9bfc9' }];
     var marks = [{ lat: A.lat, lon: A.lon, color: '#20242c', label: '시점 ' + A.name },
                  { lat: B.lat, lon: B.lon, color: '#20242c', label: '종점 ' + B.name }];
+    if(route.loop) marks=[];
     if (typeof fp === 'number' && typeof tp === 'number' && tp > fp) {
       var mine = pts.slice(fp, tp + 1);
       paths.push({ pts: mine, color: route.kind === 'subway' ? lineColor(route.name) : '#2a5bd7' });
@@ -2127,8 +2458,8 @@
       marks.push({ lat: b.lat, lon: b.lon, color: '#1a7f4e', big: true, label: '내리는 곳 ' + b.name });
     }
     $('lineMapTitle').innerHTML = (route.kind === 'subway' ? subwayPill(route.name) : busPill(route.name, route.kind))
-      + ' <span class="muted small">' + esc(A.name) + ' → ' + esc(B.name) + '</span>';
-    $('lineMapSub').textContent = '정류장 ' + arr.length + '곳 · 진한 선이 내가 타는 구간입니다'
+      + ' <span class="muted small">' + (route.loop?esc(route.dirLabels[di])+' 순환':esc(A.name)+' → '+esc(B.name)) + '</span>';
+    $('lineMapSub').textContent = (route.kind==='subway'?'역 ':'정류장 ') + (route.loop||arr.length) + '곳 · 진한 선이 내가 타는 구간입니다'
       + ' (정류장을 이은 선이라 실제 도로 모양과는 다릅니다)';
     $('lineMapWrap').hidden = false;
     document.body.style.overflow = 'hidden';

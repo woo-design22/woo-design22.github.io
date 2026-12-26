@@ -250,12 +250,28 @@ def _col_index(ref):
     return n - 1
 
 
+def _xlsx_sheets(z):
+    """시트 이름과 파일을 워크북의 관계 ID로 짝짓는다. XML 접두사와 파일 순서는 달라질 수 있다."""
+    import posixpath
+    import xml.etree.ElementTree as ET
+    wb = ET.fromstring(z.read('xl/workbook.xml'))
+    rels = ET.fromstring(z.read('xl/_rels/workbook.xml.rels'))
+    targets = {r.get('Id'): posixpath.normpath(posixpath.join('xl', r.get('Target'))).lstrip('/')
+               for r in rels if r.get('Type', '').endswith('/worksheet')}
+    sheets = []
+    for s in wb.findall('.//{*}sheet'):
+        rid = s.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id')
+        if rid in targets:
+            sheets.append((s.get('name'), targets[rid]))
+    if not sheets:
+        raise ValueError('워크북에서 시트를 찾지 못했습니다.')
+    return sheets
+
+
 def xlsx_sheet_names(path):
-    """워크북에 든 시트 이름들. 순서가 sheet1.xml, sheet2.xml … 과 같다고 본다."""
     import zipfile
     with zipfile.ZipFile(path) as z:
-        wb = z.read('xl/workbook.xml').decode('utf-8', 'replace')
-    return re.findall(r'<sheet[^>]*\bname="([^"]+)"', wb)
+        return [name for name, _ in _xlsx_sheets(z)]
 
 
 def read_xlsx_rows(path, sheet_index=0):
@@ -269,10 +285,7 @@ def read_xlsx_rows(path, sheet_index=0):
             root = ET.fromstring(z.read('xl/sharedStrings.xml'))
             for si in root.findall(NS + 'si'):
                 shared.append(''.join(t.text or '' for t in si.iter(NS + 't')))
-        sheets = sorted(n for n in z.namelist() if re.match(r'xl/worksheets/sheet\d+\.xml$', n))
-        if not sheets:
-            raise RuntimeError('시트를 못 찾았다: %s' % path)
-        root = ET.fromstring(z.read(sheets[sheet_index]))
+        root = ET.fromstring(z.read(_xlsx_sheets(z)[sheet_index][1]))
         rows = []
         for row in root.iter(NS + 'row'):
             cells = {}
@@ -310,13 +323,7 @@ def read_tables(path):
     """
     if path.lower().endswith(('.xlsx', '.xlsm')):
         names = xlsx_sheet_names(path)
-        out = []
-        for i, nm in enumerate(names or ['sheet1']):
-            try:
-                out.append((nm, read_xlsx_rows(path, i)))
-            except (IndexError, KeyError):
-                break
-        return out
+        return [(nm, read_xlsx_rows(path, i)) for i, nm in enumerate(names)]
     return [(os.path.basename(path), read_csv_rows(path))]
 
 

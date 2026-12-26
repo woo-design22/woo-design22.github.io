@@ -86,6 +86,14 @@ def build_subway_ride():
         C.log('  지하철 일별 원천이 없다 — 건너뜀')
         return None
 
+    # 연간 자료와 같은 기간을 두 번 세지 않는다. 최근 반기 파일에는 승객유형 열이 하나 더 있다.
+    recent = sorted(p for p in files if os.path.basename(p).startswith('seoul_passengers_'))
+    if recent:
+        files = [recent[-1]]
+    ic = os.path.join(C.RAW, 'city', 'incheon.csv')
+    if recent and os.path.exists(ic):
+        files.append(ic)
+
     holidays = C.load_holidays()
     # (호선, 역명, 요일, 승하차) → [합계 20칸], 그리고 날짜 수
     acc, days_seen = {}, {}
@@ -97,9 +105,16 @@ def build_subway_ride():
         head = next(rdr, None)
         if not head:
             continue
+        first = 7 if head[6] == '승객유형' else 6
+        if len(head) < first + SUBWAY_SLOTS or '06' not in head[first]:
+            raise ValueError('시간대별 승하차 자료 형식 확인 필요 ' + os.path.basename(path))
         for r in rdr:
-            if len(r) < 6 + SUBWAY_SLOTS:
+            if not r:
+                continue
+            if len(r) < first + SUBWAY_SLOTS:
                 bad += 1
+                continue
+            if path == ic and (r[2].strip() != '7' or r[1].strip()[:10] not in seoul_dates):
                 continue
             rows_read += 1
             try:
@@ -114,7 +129,7 @@ def build_subway_ride():
             display.setdefault(station, full)
             kind = '승차' if '승' in r[5] else '하차'
             key = (line, station, day, kind)
-            vals = [num(r[6 + i]) for i in range(SUBWAY_SLOTS)]
+            vals = [num(r[first + i]) for i in range(SUBWAY_SLOTS)]
             cur = acc.get(key)
             if cur is None:
                 acc[key] = list(vals)
@@ -123,6 +138,10 @@ def build_subway_ride():
                     cur[i] += vals[i]
             days_seen.setdefault((day, r[1].strip()[:10]), 1)
             stations.setdefault(line, set()).add(station)
+        if path != ic:
+            seoul_dates = {d for _, d in days_seen}
+    if not days_seen or bad > rows_read * 0.01:
+        raise ValueError('승하차 날짜나 시간대 열을 확인해 주세요.')
 
     # 요일별 날짜 수로 나눠 「그 요일의 하루 평균」을 만든다
     day_count = {}
@@ -150,8 +169,11 @@ def build_subway_ride():
 
     doc = {
         'startMinutes': SUBWAY_START, 'slotMinutes': SUBWAY_SLOT, 'slots': SUBWAY_SLOTS,
-        'unit': '그 요일 하루 평균 승객수(명). 교통카드 기준 — 현금 승하차는 빠져 있다',
-        'source': '서울교통공사_역별 일별 시간대별 승하차인원 (열린데이터광장 OA-12921, 인증키 불필요)',
+        'unit': '해당 요일 하루 평균 승하차 인원(명)',
+        'source': (('서울교통공사_1_8호선 역별 일별 시간대별 승객유형별 승하차인원'
+                    + (' · 인천교통공사 7호선 시간대별 이용인원현황' if ic in files else ''))
+                   if recent else '서울교통공사_역별 일별 시간대별 승하차인원 (OA-12921)'),
+        'span': [min(seoul_dates), max(seoul_dates)],
         'dayCount': day_count,
         'stationNames': display,
         'note': '첫 칸(05:00)은 원천의 「06시이전」, 마지막 칸(24:00)은 「24시이후」다. '
@@ -204,6 +226,17 @@ def build_bus():
     if not files:
         C.log('  버스 원천이 없다 — 건너뜀')
         return None
+
+    # 이전에 내려받은 CSV가 남아 있어도 최근 세 달에 해당하는 파일만 반영한다.
+    by_month = {}
+    for path in files:
+        rows = read_csv_big(path)
+        next(rows, None)
+        row = next((r for r in rows if r), [])
+        if not row or not re.fullmatch(r'\d{6}', row[0].strip()):
+            raise ValueError('버스 사용년월 확인 필요 ' + os.path.basename(path))
+        by_month[row[0].strip()] = path
+    files = [by_month[k] for k in sorted(by_month)[-3:]]
 
     coords = load_stop_coords()
     # 노선 → 정류장ID → {name, ars, on[24], off[24], months}
@@ -283,6 +316,8 @@ def build_bus():
             'lat': c['lat'] if c else None, 'lon': c['lon'] if c else None,
         })
     index_routes.sort(key=lambda x: x['route'])
+    C.save_json(os.path.join(C.DATA, 'bus', 'available.json'), {
+        'months': sorted(months), 'routes': [r['route'] for r in index_routes]})
     index_stops.sort(key=lambda x: x['name'])
     withxy = sum(1 for s in index_stops if s['lat'] is not None)
     C.save_json(os.path.join(C.DATA, 'bus', 'index.json'), {

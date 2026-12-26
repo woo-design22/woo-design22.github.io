@@ -119,10 +119,14 @@ def _load_sheet(path, sheet_name, rows):
     head = rows[0]
     tcol, start, slot, n = parse_time_header(head)
     seen = {re.sub(r'\s+', '', str(c)): i for i, c in enumerate(head[:tcol])}
+    # 2026년 9월부터 요일 열 대신 시트 이름(평일, 토요일, 일요일)으로 구분한다.
+    sheet_day = DAY_MAP.get(re.sub(r'\s+', '', sheet_name))
     idx, missing = {}, []
     for want, names in COL_ALIASES.items():
         hit = next((seen[nm] for nm in names if nm in seen), None)
         if hit is None:
+            if want == '요일구분' and sheet_day:
+                continue
             missing.append('%s(%s 중 하나)' % (want, '/'.join(names)))
         else:
             idx[want] = hit
@@ -134,7 +138,8 @@ def _load_sheet(path, sheet_name, rows):
         if len(r) < tcol + n:
             skipped += 1
             continue
-        day = DAY_MAP.get(re.sub(r'\s+', '', str(r[idx['요일구분']])))
+        day = (DAY_MAP.get(re.sub(r'\s+', '', str(r[idx['요일구분']])))
+               if '요일구분' in idx else sheet_day)
         if not day:
             skipped += 1
             continue
@@ -156,6 +161,10 @@ def build(files):
     start = slot = n = None
     for path in files:
         d = load_file(path)
+        for line in map(str, range(1, 9)):
+            days = {r['day'] for r in d['rows'] if r['line'] == line and any(r['values'])}
+            if days != set(DAY_MAP.values()):
+                raise ValueError('%s호선 요일 누락: %s' % (line, sorted(set(DAY_MAP.values()) - days)))
         if start is None:
             start, slot, n = d['start'], d['slot'], d['n']
         elif (d['start'], d['slot'], d['n']) != (start, slot, n):
@@ -237,6 +246,17 @@ def main():
 
     C.log('== 혼잡도 원천 %d개 ==' % len(files))
     doc = build(files)
+    from incheon_data import official_grid
+    ic, doc['incheon'] = official_grid({'7'})
+    for key, values in ic.items():
+        if key in doc['grid']:
+            raise ValueError('서울·인천 자료가 겹칩니다. ' + key)
+        doc['grid'][key] = values
+        _, station, day, _ = key.split('|')
+        for name in (station, '전체'):
+            base = '7|' + name + '|' + day
+            current = doc['grid'].get(base, [0] * len(values))
+            doc['grid'][base] = [max(a, b) for a, b in zip(current, values)]
     C.save_json(OUT, doc)
     lines = sorted({k.split('|')[0] for k in doc['grid']}, key=lambda s: (len(s), s))
     C.log('== 키 %d개 / 호선 %s → %s ==' % (len(doc['grid']), ', '.join(lines), OUT))

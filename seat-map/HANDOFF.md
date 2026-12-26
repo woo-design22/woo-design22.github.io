@@ -4,6 +4,62 @@
 
 ---
 
+## 2026-12-26 — 운행 구간, 혼잡도와 좌석 추정 갱신
+
+### 화면과 계산
+
+- 결과 목록은 덜 서는 순서로 시작한다. 도착 시각과 환승 횟수로도 정렬할 수 있다. 대기는 모두 앉는 시간, 도보는 서는 시간에 넣는다. 대기석 유무는 확인하지 않는다.
+- 7호선은 온수역에서 환승을 추가하지 않는다. 신중동 방면은 석남행의 배차를 적용한다. 1호선은 구로·청량리 직통 구간을 이어 주고, 4호선 진접선과 안산선 사이에서는 사당역 열차 변경을 반영한다. 2호선 순환, 5호선 지선, 6호선 응암순환, 8호선 별내 연장도 정차 순서를 바로잡았다.
+- 구간별 혼잡도는 각 역 통과 시각으로 계산한다. 같은 출처에서 연속해서 확인되는 구간만 비교해 혼잡도가 크게 줄어드는 역을 표시한다. 앞 역 비교는 같은 방향 열차에 더 일찍 탔을 때의 추정치다. 앞 역까지 가는 시간은 별도다.
+- 실제 도착 안내는 선택한 요일이 오늘과 같은 유형이고 예상 탑승이 현재 시각과 30분 이내인 경우에만 조회한다. 실시간 도착·혼잡 등급과 과거 자료 기반 좌석 예측을 구분한다. 첫 방문 시 한국 시각을 10분 단위로 올려 제시한다. 저장된 시간 설정을 우선하며 출발지와 목적지는 저장하지 않는다.
+- 운임은 성인 교통카드를 기준으로 거리를 추정한다. [서울](https://news.seoul.go.kr/traffic/archives/1706), [경기](https://www.gg.go.kr/contents/contents.do?ciIdx=629&menuId=2344), [인천](https://www.incheon.go.kr/eco/ECO020804)에서 확인한 수단에 적용한다. 조조·개인 할인, 일부 노선 가산금, 경유지 체류 중 환승 할인은 계산하지 않는다.
+
+### 이번 집계의 범위
+
+- [서울 1~8호선 혼잡도](https://data.seoul.go.kr/dataList/OA-12928/F/1/datasetView.do)는 2026년 9월 말 자료다. 이제 요일이 엑셀 시트별로 나뉜다. [인천 1·2호선과 7호선 까치울~석남](https://www.data.go.kr/data/15166174/fileData.do)은 2026년 4~6월 방향별 통계다. 8호선 연장 일부 구간처럼 추정 근거가 부족할 때는 확률을 표시하지 않는다.
+- 역별 승하차는 [서울](https://www.data.go.kr/data/15099330/fileData.do)과 [인천 7호선](https://www.data.go.kr/data/15159353/fileData.do)의 2026년 상반기 자료를 사용했다. [보통열차 시간표](https://data.seoul.go.kr/dataList/OA-22522/F/1/datasetView.do)는 2025년 9월 30일 공개본이다. 구간 시간과 배차 간격의 추정에 쓴다. 현재의 출발·막차 시각을 보장하지 않는다. [실시간 조회용 역명](https://data.seoul.go.kr/dataList/OA-12764/F/1/datasetView.do)은 2026년 11월 2일 자료다.
+- [서울 버스](https://data.seoul.go.kr/dataList/OA-12913/F/1/datasetView.do)는 2026년 9~11월 승하차와 11월 2일 정류장·경유 순서를 반영했다. 배차 간격은 9월 5일 조회본과 보충 자료를 쓴다. 지방·경기 노선의 승하차와 도시 간 운행 정보는 별도 기준일을 따른다. 경기 광역버스의 만석 건수는 추정 방향별 과거 기록이다. 특정 정류장의 잔여석과 구분한다.
+- 9월 5일~12월 24일 서울 버스 혼잡 등급 1,021,927건을 집계했다. 11월까지의 자료로 보정하고 12월 관측 247,257건으로 확인했을 때 ‘여유’ 등급 예측의 브라이어 점수는 이전 0.15319에서 0.14630으로 낮아졌다. 개인의 착석 여부를 확인한 시험은 아니다. 배포 파일에는 12월 24일까지의 집계를 쓴다.
+
+### 재현과 확인
+
+공개 집계만으로 앱과 시험을 실행할 수 있다. 아래 명령의 기준 폴더는 `seat-map/`이다.
+
+```sh
+node --test tests/*.test.js
+python -B -m unittest discover -s tests -p "test_*.py"
+node tools/verify_rush.js
+node tools/verify_deep.js
+```
+
+마지막 두 도구는 상식과 다른 경로를 찾아 사람이 검토하는 용도다. 광역버스의 차 안에서 서는 시간이 0분인 결과는 좌석이 있어 승차한 경우를 가정한다. 만석으로 다음 차를 기다리는 시간은 포함하지 않는다.
+
+원천을 갱신할 때는 `fetch_open_files.py --list`로 자료별 파일 번호와 형식을 먼저 확인한다. 서울·인천 공개 자료는 아래 순서로 갱신한다. 전체 그래프를 다시 만들려면 기존 도시별 승하차·시각표, 광역전철, 버스, 도시 간 운행 원천도 있어야 한다. 원천이 없는 경우에는 배포 집계로 위 시험만 실행할 수 있다.
+
+```sh
+python pipeline/fetch_open_files.py
+python pipeline/fetch_passengers.py
+python pipeline/fetch_city.py --only incheon
+python pipeline/fetch_metro_standard.py
+python pipeline/build_congestion.py
+python pipeline/build_datasets.py
+python pipeline/build_graph.py
+python pipeline/build_service.py
+python pipeline/build_city_congestion.py
+python pipeline/build_rail_congestion.py --validate
+python pipeline/build_citybus.py
+python pipeline/build_intercity.py
+python pipeline/build_ggbus.py
+python pipeline/build_regions.py
+node pipeline/build_kind_load.js
+```
+
+별도 수집본이 있을 때만 `python pipeline/build_observed.py --raw RAW_DIR --through YYYY-MM-DD`로 버스 보정값을 갱신한다. `--check-from YYYY-MM-DD --baseline OLD_FILE`을 추가하면 해당 날짜 이후를 검증용으로 떼어 내고 집계 파일은 바꾸지 않는다. 이전 방식의 `calibrate_bus_load.js`는 비교용 결과를 로그 폴더에만 남긴다.
+
+원천 응답, 개별 차량 식별자, 로그, 인증키는 배포하지 않는다. 재배포 시 `index.html`과 `explore.html`의 스크립트 및 데이터 버전, 자료 날짜를 함께 바꾼다. 휴대폰에서 토요일 09시 태릉입구→신중동과 역방향, 1113번 버스, 경유지와 첫 화면 재시도를 확인한다.
+
+---
+
 ## 2026-09-11 (3) — 경기 빈자리 수집 시작, 서울은 그대로 (D-120·D-121)
 
 사용자 「매일 실시간 혼잡도를 크롤링하잖아, 그걸로 자료화하면 되지?」

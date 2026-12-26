@@ -520,13 +520,20 @@ def main():
             'source': SPEC.CITIES[k]['boarding']['title']}
         if k == 'busan':
             busan_ctx = ctx
+    official = []
+    if 'incheon' in keys:
+        from incheon_data import official_grid
+        official = SPEC.CITIES['incheon']['lines']
+        ic, source = official_grid(set(official))
+        cities['인천']['congestion'] = source
+        grid = {k: v for k, v in grid.items() if k.split('|')[0] not in official}
+        grid.update(ic)
     add_fallback_layers(grid)
 
     out = {
-        'note': '서울 밖 도시철도 — 승하차에서 되짚은 혼잡도(정원 대비 %). 실측이 아니다. '
-                '부산 1호선 실측과 맞춰 계수를 골랐다(D-103·D-105).',
+        'note': '인천은 교통공사 공개 혼잡도, 그 밖의 지역은 승하차 자료로 추정한 혼잡도(정원 대비 %).',
         'estimated': True,
-        'estimatedLines': sorted(meta),
+        'officialLines': official, 'estimatedLines': sorted(set(meta) - set(official)),
         'modelErrorPct': SPEC.MODEL_ERROR_PCT,
         'cities': cities,
         'congestion': {'startMinutes': CONG_START, 'slotMinutes': CONG_STEP,

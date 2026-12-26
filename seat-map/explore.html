@@ -150,7 +150,7 @@
     <div class="row">
       <div class="field" id="dirField"><label for="direction">방향</label><select id="direction"></select></div>
       <div class="field" id="kindField" hidden><label for="kind">승차/하차</label><select id="kind"></select></div>
-      <div class="field">
+      <div class="field" id="dayField">
         <label id="lb-day">요일</label>
         <div class="seg" role="group" aria-labelledby="lb-day">
           <button data-day="weekday" aria-pressed="true">평일</button>
@@ -192,9 +192,9 @@
   </div>
 </main>
 
-<script src="engine/interp.js"></script>
-<script src="engine/seat-model.js"></script>
-<script src="engine/query.js"></script>
+<script src="engine/interp.js?v=20261226-1"></script>
+<script src="engine/seat-model.js?v=20261226-1"></script>
+<script src="engine/query.js?v=20261226-1"></script>
 <script>
 (function(){
   'use strict';
@@ -214,11 +214,11 @@
     route: null, stopId: null, stopName: ''
   };
   var DATA = { congestion:null, ride:null, facets:null, busIndex:null, routeDoc:null };
-  var routeCache = {};
+  var routeCache = {}, renderId=0;
 
   // ── 불러오기 ──────────────────────────────────────────────────────────
   function getJSON(path){
-    return fetch(path, { cache:'no-store' }).then(function(r){
+    return fetch(path+'?v=20261226-1').then(function(r){
       if (!r.ok) throw new Error(path + ' — ' + r.status);
       return r.json();
     });
@@ -238,12 +238,8 @@
     }).catch(function(e){
       $('resultTitle').textContent = '자료를 못 읽었습니다';
       $('peakValue').textContent = '—';
-      $('sourceNote').innerHTML =
-        '<b>' + esc(e.message) + '</b><br>' +
-        'file:// 로 직접 열면 브라우저가 자료 파일 읽기를 막습니다. 정적 서버로 여세요:<br>' +
-        '<code>python -m http.server 8765</code> → <code>http://localhost:8765/seat-map/</code><br>' +
-        '자료가 아직 없다면: <code>python pipeline/fetch_open_files.py</code> → ' +
-        '<code>build_congestion.py</code> → <code>build_datasets.py</code>';
+      $('sourceNote').innerHTML = '연결을 확인하고 <button class="ghost">다시 불러오기</button>';
+      $('sourceNote').querySelector('button').addEventListener('click',boot);
     });
   }
 
@@ -282,6 +278,8 @@
   }
 
   function buildControls(){
+    if(!DATA.facets) return;
+    $('dayField').hidden=S.mode!=='subway';
     // 지표
     var ms = S.mode === 'subway'
       ? [{id:'congestion', name:'혼잡도 (얼마나 붐비나)'}, {id:'ride', name:'승·하차 인원'}]
@@ -295,25 +293,30 @@
       opts = SeatQuery.optionsFor(DATA.facets, { line:S.line });
       fillSelect($('line'), opts.lines, S.line);
 
-      var stations = [{id:'전체', name:'노선 전체 (가장 붐비는 지점)'}].concat(
+      var stations = [{id:'전체', name:S.measure==='ride'?'노선 전체 합계':'노선 전체 (가장 붐비는 지점)'}].concat(
         opts.stations.map(function(s){ return { id:s, name:displayName(s) }; }));
       if (!opts.stations.indexOf || opts.stations.indexOf(S.station) < 0) {
         if (S.station !== '전체') S.station = opts.stations[0] || '전체';
       }
       fillSelect($('station'), stations, S.station);
 
-      var dirs = [{id:'', name:'둘 중 더 붐비는 쪽'}].concat(
-        opts.directions.map(function(d){ return { id:d, name:d }; }));
+      var dirs = [{id:'', name:'방향 중 가장 붐비는 쪽'}].concat(
+        opts.directions.filter(function(d){
+          return DATA.congestion.grid[[S.line,S.station,S.dayType,d].join('|')];
+        }).map(function(d){ return { id:d, name:d }; }));
+      if(!dirs.some(function(d){return d.id===S.direction;})) S.direction='';
       fillSelect($('direction'), dirs, S.direction);
 
       $('stationField').hidden = false; $('stopField').hidden = true;
-      $('dirField').hidden = (S.measure !== 'congestion');
+      $('dirField').hidden = (S.measure !== 'congestion' || S.station==='전체');
       $('kindField').hidden = (S.measure !== 'ride');
       $('line').previousElementSibling.textContent = '노선';
     } else {
       var routes = SeatQuery.findRoutes(DATA.busIndex, '', 900)
         .map(function(r){ return { id:r.route, name:r.route + '번  (' + r.stops + '개 정류장)' }; });
-      if (!S.route) S.route = routes[0] ? routes[0].id : null;
+      if (!routes.some(function(r){return r.id===S.route;})){
+        S.route = routes[0] ? routes[0].id : null; S.stopId=null; S.stopName='';
+      }
       fillSelect($('line'), routes, S.route);
       $('line').previousElementSibling.textContent = '버스 노선';
       $('stationField').hidden = true; $('stopField').hidden = false;
@@ -345,6 +348,8 @@
   var lastSeries = null;
 
   function render(){
+    if(!DATA.facets) return;
+    renderId++;
     save();
     if (S.mode === 'bus') { renderBus(); return; }
 
@@ -358,13 +363,28 @@
 
   function renderBus(){
     if (!S.route) return;
+    var mine=renderId;
+    if(!DATA.routeDoc || DATA.routeDoc.route!==S.route){
+      DATA.routeDoc=null;
+      $('stopList').hidden=true;
+      $('resultTitle').textContent=S.route+'번 자료를 불러오는 중입니다.';
+      $('stopQ').disabled=true;
+    }
     loadRoute(S.route).then(function(doc){
+      if(mine!==renderId) return;
+      $('stopQ').disabled=false;
       DATA.routeDoc = doc;
+      if(S.stopId && !doc.stops.some(function(st){return st.stopId===S.stopId;})){
+        S.stopId=null; S.stopName=''; $('stopQ').value=''; save();
+      }
       var s = SeatQuery.bus(doc, { stopId:S.stopId || undefined, kind:S.kind, stepMinutes:S.step });
       show(s, s.label);
     }).catch(function(e){
+      if(mine!==renderId) return;
+      show({found:false,points:[]},'');
       $('resultTitle').textContent = '노선 자료를 못 읽었습니다';
-      $('sourceNote').textContent = e.message;
+      $('sourceNote').innerHTML = '<button class="ghost">다시 불러오기</button>';
+      $('sourceNote').querySelector('button').addEventListener('click',render);
     });
   }
 
@@ -386,7 +406,7 @@
       $('peakWhen').textContent = '이 조합의 자료가 아직 없습니다.';
       $('phraseWrap').innerHTML = ''; $('seats').innerHTML = ''; $('seatText').textContent = '';
       $('sourceNote').textContent = ''; $('warnNote').hidden = true;
-      drawChart(null); drawTable(null);
+      $('legend').textContent=''; drawChart(null); drawTable(null);
       return;
     }
 
@@ -403,12 +423,11 @@
       var V = SeatModel.VEHICLES.subwayCar;
       var load = SeatModel.loadFromCongestion(sum.peak.value, V.capacity);
       var p = SeatModel.pBoard(load, V.seats);
-      var ph = SeatModel.seatPhrase(p);
+      var ph = SeatModel.seatChance(p);
       $('phraseWrap').innerHTML = '<span class="phrase tone-' + ph.tone + '">● ' + esc(ph.text)
-        + ' · 앉을 확률 ' + Math.round(p * 100) + '%</span>';
+        + ' (가장 붐비는 시간)</span>';
       drawSeats(SeatModel.emptySeats(load, V.seats), V.seats);
-      $('seatText').textContent = '가장 붐빌 때 ' + SeatModel.describeSeats(load, V.seats)
-        + ' (지하철 1칸 기준)';
+      $('seatText').textContent = '한 칸 '+V.seats+'석 중 예상 빈자리 '+SeatModel.emptySeats(load,V.seats)+'석';
     } else {
       $('phraseWrap').innerHTML = '';
       $('seats').innerHTML = ''; $('seatText').textContent = '';
@@ -418,9 +437,18 @@
        버스인데 지하철 출처를 달면 그건 틀린 표시다 — 이용약관 문제이기도 하다. */
     var src = S.mode === 'bus' ? (DATA.busIndex || {})
             : (isCong ? DATA.congestion : DATA.ride) || {};
-    $('sourceNote').innerHTML = esc(s.note)
-      + (s.stepMinutes < s.slotMinutes ? ' — 원천은 ' + s.slotMinutes + '분 단위입니다.' : '')
-      + (src.source ? '<br>출처: ' + esc(src.source) : '');
+    var source=S.mode==='bus'?'서울시 버스 승하차 자료 · 2026년 9~11월'
+      : isCong?'서울교통공사 혼잡도 · 2026년 9월'
+      :'서울교통공사 역별 승하차 · 2026년 1~6월';
+    if(S.mode==='subway' && S.line==='7'){
+      var ic=['까치울','부천종합운동장','춘의','신중동','부천시청','상동','삼산체육관','굴포천','부평구청','산곡','석남'];
+      var icSource=isCong?'인천교통공사 혼잡도 · 2026년 4~6월':'인천교통공사 승하차 · 2026년 1~6월';
+      if(ic.indexOf(S.station)>=0) source=icSource;
+      if(S.station==='전체') source+=' / '+icSource;
+    }
+    $('sourceNote').innerHTML = esc(source)
+      + (s.stepMinutes < s.slotMinutes ? '<br>원자료는 ' + s.slotMinutes + '분 단위이며 그 사이는 추정값입니다.' : '')
+      + (isCong?'<br>운행 자료가 없는 시간대는 제외했습니다.':'');
 
     var warn = s.fellBack || s.noDayType || '';
     $('warnNote').hidden = !warn;
@@ -466,7 +494,8 @@
       svg.appendChild(tx);
     });
     // 시각 눈금 (3시간마다)
-    for (var t = Math.ceil(t0 / 180) * 180; t <= t1; t += 180){
+    var tick=W<410?360:180;
+    for (var t = Math.ceil(t0/tick)*tick; t<=t1; t+=tick){
       var tx2 = el('text', {x:x(t), y:H - 8, 'text-anchor':'middle', fill:'var(--ink2)', 'font-size':'12'});
       tx2.textContent = SeatInterp.hhmm(t);
       svg.appendChild(tx2);
@@ -482,12 +511,12 @@
       svg.appendChild(el('line', {x1:padL, x2:W - padR, y1:y(34), y2:y(34),
                                   stroke:'var(--good)', 'stroke-dasharray':'5 4'}));
       var lb = el('text', {x:W - padR, y:y(34) - 6, 'text-anchor':'end', fill:'var(--good)', 'font-size':'12'});
-      lb.textContent = '34% = 좌석이 다 참';
+      lb.textContent = '좌석 수 기준 약 34%';
       svg.appendChild(lb);
     }
     $('legend').textContent = s.measure === 'congestion'
-      ? '세로축 = 혼잡도(%). 34%면 좌석이 딱 다 찹니다.'
-      : '세로축 = 시간당 인원(명). 10분 눈금에서는 그 10분 동안의 인원이 아니라 시간당 값입니다.';
+      ? '혼잡도는 정원 대비 승객 수입니다. 약 34%면 승객 수와 좌석 수가 비슷합니다.'
+      : '세로축은 시간당 인원입니다. 선택한 시간 단위별 예상 인원은 아래 표에서 확인하세요.';
   }
 
   function drawTable(s){
@@ -496,12 +525,10 @@
     if (!s || !s.points.length) return;
     var head = document.createElement('tr');
     head.innerHTML = '<th>시각</th><th>' + (s.measure === 'congestion' ? '혼잡도' : '시간당 인원')
-      + '</th><th>' + (s.measure === 'congestion' ? '빈 좌석' : '이 눈금 동안') + '</th>';
+      + '</th><th>' + (s.measure === 'congestion' ? '예상 빈자리' : s.stepMinutes+'분당 예상') + '</th>';
     tb.appendChild(head);
     var V = SeatModel.VEHICLES.subwayCar;
-    // 30분마다 한 줄만 (10분 단위면 표가 너무 길다)
     s.points.forEach(function(p){
-      if (p.minutes % 30 !== 0) return;
       var tr = document.createElement('tr');
       var c3;
       if (s.measure === 'congestion' && S.mode === 'subway'){
@@ -532,13 +559,14 @@
     else { S.route = e.target.value; S.stopId = null; S.stopName = ''; $('stopQ').value = ''; }
     buildControls(); render();
   });
-  on('station', 'change', function(e){ S.station = e.target.value; render(); });
+  on('station', 'change', function(e){ S.station=e.target.value; buildControls(); render(); });
   on('direction', 'change', function(e){ S.direction = e.target.value; render(); });
   on('kind', 'change', function(e){ S.kind = e.target.value; render(); });
 
   document.querySelectorAll('[data-day]').forEach(function(b){
     b.addEventListener('click', function(){
       S.dayType = b.dataset.day;
+      buildControls();
       document.querySelectorAll('[data-day]').forEach(function(x){
         x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
       });

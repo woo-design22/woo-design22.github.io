@@ -126,7 +126,8 @@ t('D-87 구간: rail.json 이 있으면 방향값을 쓰고, 없으면 옛날처
     Object.assign({ minutes: 8 * 60, dayType: 'weekday' }, merged()), leg, route);
   assert.ok(withRail && withRail.segments && withRail.segments.length,
     '채워 넣은 안산선 구간이 아직도 모름이다');
-  assert.match(withRail.why, /되짚은 추정/, '안산선 모형값이 추정 표시가 없다');
+  assert.ok(withRail.estimated && withRail.profile[0].modeled);
+  assert.match(withRail.why, /추정/, '안산선 모형값이 추정 표시가 없다');
   const noRail = L.subwaySegments(
     { congestion: CONG, ride: RIDE, minutes: 8 * 60, dayType: 'weekday' }, leg, route);
   assert.strictEqual(noRail, null,
@@ -137,12 +138,12 @@ t('1호선 경부 구간 leg 는 추정 표시·오차 폭, 서울 실측 구간
   const est = segsOf('1', '수원', '안양', 8 * 60);
   assert.ok(est && est.segments.length, '수원→안양 구간이 안 나왔다');
   assert.ok(est.direction, '방향을 못 가렸다');
-  assert.match(est.why, /되짚은 추정/, '코레일 구간인데 추정 사유가 없다');
+  assert.match(est.why, /승하차.*추정/, '코레일 구간인데 추정 사유가 없다');
   assert.ok(est.loadSigma > 10, '추정 오차 폭이 안 실렸다 (' + est.loadSigma + ')');
   const real = segsOf('1', '시청', '종로5가', 8 * 60);
   assert.ok(real && real.segments.length, '시청→종로5가 구간이 안 나왔다');
   assert.strictEqual(real.loadSigma, 0, '실측 구간에 추정 오차 폭이 붙었다');
-  assert.doesNotMatch(real.why || '', /되짚은 추정/, '실측 구간을 추정이라 한다');
+  assert.ok(real.profile.every(p=>!p.modeled), '실측 구간을 추정이라 한다');
 });
 
 // ── ④ 실제 구간 ────────────────────────────────────────────────────────────

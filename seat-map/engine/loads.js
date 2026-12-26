@@ -10,9 +10,9 @@
    추정을 숨기면 사양서 3.3 이 금지한 「UI에서 속이는 것」이 된다. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports)
-    module.exports = factory(require('./interp.js'), require('./sim-seoul.js'));
-  else root.SeatLoads = factory(root.SeatInterp, root.SeatSim);
-})(typeof self !== 'undefined' ? self : this, function (I, SIM) {
+    module.exports = factory(require('./interp.js'), require('./sim-seoul.js'), require('./transfer.js'));
+  else root.SeatLoads = factory(root.SeatInterp, root.SeatSim, root.SeatTransfer);
+})(typeof self !== 'undefined' ? self : this, function (I, SIM, T) {
   'use strict';
 
   // ── 시간당 운행 대수 (추정) ──────────────────────────────────────────────
@@ -124,18 +124,27 @@
   }
 
   function subwaySegments(ctx, leg, route) {
-    var line = route.line || String(route.id).replace(/^S/, '');
+    var line = String(route.line || String(route.id).replace(/^S/, ''));
     var names = route.stops && route.stops[leg.dirIdx];
     if (!names) return null;
     /* 1칸 정원. 노선에 적혀 있으면 그것이 옳다(부산 중형 118 · 경전철 53). 서울은 160. */
-    var cap = route.capacity || 160, minutes = legMinutes(ctx, leg), day = ctx.dayType || 'weekday';
+    var cap = route.capacity || 160, board = legMinutes(ctx, leg), day = ctx.dayType || 'weekday';
+    var minutes = T.serviceTime(board);
+    // 같은 역이라도 호선·목적지·요일에 따라 막차가 다르다. 해당 계통의 시간표가 우선이다.
+    var window = T.serviceAt(ctx, route, leg);
+    if (T.changeAt(ctx, route, leg) >= 0)
+      return {notRunning:true, boardMinutes:board, why:'사당역에서 열차를 갈아타야 합니다.'};
+    if (window && (minutes < window[1] || minutes >= window[2] + 1)) {
+      return { notRunning: true, boardMinutes: board, why: '이 구간의 참고 시간표상 운행 시간 밖입니다. 첫차 '
+               + I.hhmm(window[1] % 1440) + ' · 막차 ' + I.hhmm(window[2] % 1440) };
+    }
     /* ★ 실제 첫·막차가 있으면 그것이 먼저다 (D-112) ★
        아래 D-81 근사는 노선 공통(05:30~24:30 ±40분)이라 역마다 한 시간 넘게 어긋난다 —
        연천 막차 23:28 과 상계 01:02 를 같은 자로 재면 「막차 끊겼나」에 거짓말을 한다.
        내가 **타는 역·타는 방향**의 시각표 값으로 답하고, 없는 역만 근사로 물러난다.
        방향은 원천 표기(1=상행·2=하행)라 우리 라벨(상선/하선/내선/외선)과 맞춰 읽는다 —
        라벨은 노선마다 뒤집혀 있어(D-36) route.dirLabels 를 통해야 한다. */
-    var fl = ctx.firstLast && ctx.firstLast.stations
+    var fl = !window && ctx.firstLast && ctx.firstLast.stations
            ? ctx.firstLast.stations[String(names[leg.fromPos] || '').replace(/\(.*?\)/g, '').replace(/\s/g, '')]
            : null;
     if (fl) {
@@ -175,7 +184,7 @@
        직결 병합 뒤 5분 시뮬레이션에서 02~04시에 1·3호선이 산 채로 나왔다 — 이 순서가 근거다.
        규칙 자체(D-81): 혼잡도 범위(05:30~24:30) 40분 밖 = 안 다님, 자정 직후는 하루의 연장.
        ★ 위 D-112 가 실제 시각으로 답한 역은 여기 오지 않는다 — 근사는 폴백일 뿐이다. */
-    if (!fl && ctx.congestion && ctx.congestion.startMinutes !== undefined) {
+    if (!window && !fl && ctx.congestion && ctx.congestion.startMinutes !== undefined) {
       var svc0 = ctx.congestion.startMinutes;
       var svc1 = svc0 + ((ctx.congestion.slots || 39) - 1) * (ctx.congestion.slotMinutes || 30);
       var effMin = minutes < 180 ? minutes + 1440 : minutes;
@@ -193,7 +202,6 @@
       for (var nq = 0; nq < route.noCong.length; nq++) route._noCongSet[route.noCong[nq]] = 1;
     }
     var oor = outOfRange(ctx.congestion, minutes);
-    var per = trainsPerHour(minutes, route) * carsOf(route);
     /* 승하차 자료에서 되짚은 혼잡도인 노선(부산)은 실측이 아니다. 화면이 그대로
        밝히도록 여기서 표시를 켠다 — 추정을 숨기면 사양서 3.3 위반이다. */
     var modeled = !!(ctx.congestion && ctx.congestion.estimatedLines
@@ -204,18 +212,26 @@
     if (!modeled && ctx.congestion && ctx.congestion.estimatedStations) {
       var estSt = ctx.congestion.estimatedStations[line];
       if (estSt) {
-        for (var eq = leg.fromPos; eq <= leg.toPos && !modeled; eq++)
+        for (var eq = leg.fromPos; eq < leg.toPos && !modeled; eq++)
           if (estSt.indexOf(names[eq]) >= 0) modeled = true;
       }
     }
-    var side = dirName(route, leg.dirIdx);
+    var side = dirName(route, leg.dirIdx), elapsed = 0;
+    var profile = [];
     var segs = [], estimated = false, any = false, usedDir = false;
     var bestOff = -1, bestOffAt = null;
 
     for (var p = leg.fromPos; p < leg.toPos; p++) {
       var here = names[p], next = names[p + 1];
-      var t = minutes + (p - leg.fromPos) * (route.minutes || 2);
-      var pct = gridValue(ctx.congestion, line + '|' + here + '|' + day + '|' + side, t);
+      // 1호선 직통 열차도 승객 수 자료는 경원선·서울 구간·경인선에 따로 들어 있다.
+      if (route.gridLines) line = route.gridLines[leg.dirIdx][p];
+      var t = minutes + elapsed;
+      var duration = T.segmentMinutes(route, leg.dirIdx, p, leg.toPos);
+      elapsed += duration;
+      // 응암순환은 상행 열차도 응암부터 하선으로 순환한다. 응암S는 역촌 방향이다.
+      if (route.loopEnd && leg.dirIdx === 1 && p >= names.indexOf('응암')) side = '하선';
+      var keyName = route.loopEnd && here === '응암' && next === '역촌' ? '응암S' : here;
+      var pct = gridValue(ctx.congestion, line + '|' + keyName + '|' + day + '|' + side, t);
       var tierName = pct !== null ? '방향값' : null;
       if (pct !== null) usedDir = true;
       /* D-87 역인데 방향값이 없다 — 이 leg 는 통째로 모름(폴백 금지). 위 주석 참고. */
@@ -241,16 +257,28 @@
       if (pct === null) { pct = gridValue(ctx.congestion, line + '|' + here + '|' + day, t); if (pct !== null) tierName = '역최대'; }
       if (pct === null) { pct = gridValue(ctx.congestion, line + '|전체|' + day, t); if (pct !== null) tierName = '호선피크'; }
       if (ctx.stats && ctx.stats.tier) ctx.stats.tier[tierName || '없음'] = (ctx.stats.tier[tierName || '없음'] || 0) + 1;
-      if (pct === null) continue;
-      if (pct <= 0.01) return { notRunning: true, why: '그 시각에는 열차가 다니지 않는다' };
+      if (pct === null) return null;  // 모르는 구간을 통째로 0분으로 세지 않는다.
+      if (pct <= 0.01) return window ? null
+        : { notRunning: true, why: '그 시각에는 열차가 다니지 않는다' };
       any = true;
-      var offTotal = gridValue(ctx.ride, line + '|' + next + '|' + day + '|하차', t);
+      var offTotal = gridValue(ctx.ride, line + '|' + next + '|' + day + '|하차', t + duration);
+      var isModel = !!(ctx.congestion.estimatedLines && ctx.congestion.estimatedLines.indexOf(line) >= 0)
+        || !!(ctx.congestion.estimatedStations && ctx.congestion.estimatedStations[line]
+          && ctx.congestion.estimatedStations[line].indexOf(here) >= 0);
+      if (isModel) modeled = true;
+      var ic = line.indexOf('인천지하철') === 0 || (line === '7' && route._noCongSet && route._noCongSet[here]);
+      profile.push({ name: here, next: next, time: board + t - minutes, pct: pct,
+                     source: isModel ? 'model' : (ic ? 'incheon' : 'seoul'),
+                     modeled: isModel, filled: tierName !== '방향값' });
       var alight;
       if (offTotal === null) { alight = 0; }
       else {
         /* 승하차 자료에는 방향이 없다(역 전체 합계다). 그대로 쓰면 반대 방향 하차까지
            내 열차에서 내리는 것으로 세어 두 배가 된다 — 빈자리를 실제보다 많게 본다.
            방향을 나눌 근거가 없으므로 절반으로 잡는다. 어림이라 estimated 로 표시한다. */
+        var atStop = T.serviceAt(ctx, route, {dirIdx: leg.dirIdx, fromPos: p, toPos: p + 1});
+        var midWait = atStop && atStop[3][Math.floor(t / 60) - 4];
+        var per = (midWait > 0 ? 30 / midWait : trainsPerHour(t, route)) * carsOf(route);
         alight = offTotal / 2 / per;
         estimated = true;
         /* ★ 내리는 역에서 자리가 나는 것은 나에게 아무 소용이 없다 ★
@@ -261,7 +289,7 @@
            가는 도중의 역만 센다. */
         if (p + 1 < leg.toPos && alight > bestOff) { bestOff = alight; bestOffAt = next; }
       }
-      segs.push({ load: pct / 100 * cap, minutes: route.minutes || 2, alightAtEnd: alight,
+      segs.push({ load: pct / 100 * cap, minutes: duration, alightAtEnd: alight,
                   boardAtEnd: 0 });      // 다음 바퀴에서 재차 변화를 보고 채운다
     }
     /* 그 역에서 몇 명이 탔는지는 승차 자료를 따로 안 봐도 재차인원의 변화로 나온다:
@@ -269,17 +297,18 @@
     for (var q = 0; q + 1 < segs.length; q++)
       segs[q].boardAtEnd = Math.max(0, segs[q + 1].load - segs[q].load + (segs[q].alightAtEnd || 0));
     if (!any || !segs.length) return null;
-    return { segments: segs, estimated: estimated || modeled, direction: usedDir ? side : null,
-             bestOffAt: bestOffAt, boardMinutes: minutes,
+    return { segments: segs, estimated: estimated || modeled, direction: usedDir ? dirName(route, leg.dirIdx) : null,
+             profile: profile,
+             bestOffAt: bestOffAt, boardMinutes: board,
              /* 되짚은 혼잡도의 오차 폭(한 칸 몇 명). 확률 곡선을 그만큼 무디게 한다(D-104).
                 실측 노선은 0 이라 아무 일도 일어나지 않는다. */
-             loadSigma: modeled ? (ctx.congestion.modelErrorPct || 8) / 100 * cap : 0,
+             // 온수 이후의 추정 구간 때문에 태릉입구에서 바로 앉을 확률까지 바뀌면 안 된다.
+             loadSigma: profile[0].modeled ? (ctx.congestion.modelErrorPct || 8) / 100 * cap : 0,
              outOfRange: oor ? (oor.before
                  ? '그 시각엔 아직 첫차가 없을 수 있습니다 — 자료가 ' + I.hhmm(oor.at) + '부터라 그 값으로 봤습니다'
                  : '그 시각엔 이미 막차가 끊겼을 수 있습니다 — 자료가 ' + I.hhmm(oor.at) + '까지라 그 값으로 봤습니다') : null,
-             why: modeled ? '이 지역은 혼잡도 실측이 없어 승하차 인원에서 되짚은 추정'
-                 : (estimated ? '하차 인원을 양방향 절반 · 시간당 열차 ' + trainsPerHour(minutes, route)
-                                + '대 × ' + carsOf(route) + '칸으로 나눈 추정' : '') };
+             why: modeled ? '일부 구간은 승하차 인원으로 혼잡도를 추정했습니다.'
+                 : (estimated ? '역별 하차 인원을 양방향으로 나눠 열차 한 칸에서 내릴 인원을 추정했습니다.' : '') };
   }
 
   // ── 버스 ────────────────────────────────────────────────────────────────
@@ -365,11 +394,14 @@
   }
 
   /* 그 시각 그 종류 버스의 실측 「여유」 비율 — 없으면 undefined(안 섞는다). D-101 */
-  function seatBaseOf(ctx, kind, minutes) {
+  function seatBaseOf(ctx, route, minutes) {
     var b = ctx.loadCalib && ctx.loadCalib.base;
-    if (!b) return undefined;
+    if (!b || /^(CB-|GG-)/.test(route.id || '')) return undefined;
     var h = Math.max(0, Math.min(23, Math.floor((minutes % 1440) / 60)));
-    var v = b[kind + '|' + h];
+    var day = ctx.loadCalib.byDay || {}, k = '|' + ctx.dayType + '|' + h;
+    var v = day[route.name + k];
+    if (v === undefined) v = day[route.kind + k];
+    if (v === undefined) v = b[route.kind + '|' + h];
     return typeof v === 'number' ? v : undefined;
   }
 
@@ -400,7 +432,8 @@
       for (var fi = 0; fi < nseg; fi++)
         flat.push({ load: lv, minutes: route.minutes || 2, alightAtEnd: 0, boardAtEnd: 0 });
       return { segments: flat, estimated: true, direction: null,
-               bestOffAt: null, boardMinutes: when, seatBase: seatBaseOf(ctx, route.kind, when),
+               bestOffAt: null, boardMinutes: when, seatBase: seatBaseOf(ctx, route, when),
+               kindAverage: true,
                why: '이 노선의 승하차 자료가 없어 같은 종류 버스들의 시간대 평균으로 어림' };
     }
     var ids = route.stops && route.stops[leg.dirIdx];
@@ -466,9 +499,9 @@
     /* ★ 캐시 키에 **방향**이 반드시 들어가야 한다 ★
        버스도 왕복을 두 방향으로 가르면서(D-51) 방향마다 정류장 ID 가 달라졌다 —
        방향을 빼면 아침 도심행의 값이 한산한 반대 방향에 그대로 쓰인다. */
-    /* 캐시 열쇠도 10분으로 잘게 (D-119) — 시간 단위로 두면 보간해 놓고 07:00 값을
-       07:50 에 그대로 돌려준다. 분 단위로 하면 캐시가 거의 안 맞으니 10분에서 끊는다. */
-    var ck = (doc.route || '') + '@' + Math.round(mm / 10) + '#' + leg.dirIdx + '/' + ctx.dayType
+    // 환승·도보에 따라 탑승 시각이 달라진다. 같은 10분 안에서도 먼저 계산한 경로의 값이
+    // 뒤 경로에 남지 않도록 실제 탑승 시각과 노선 ID를 사용한다.
+    var ck = (route.id || '') + ':' + (doc.route || '') + '@' + mm.toFixed(3) + '#' + leg.dirIdx + '/' + ctx.dayType
            + (ctx.busCalib ? '/c' : '');
     var od;
     if (!busCache[ck]) busCache[ck] = SIM.odLoads({ boardings: boardings, attract: attract,
@@ -500,7 +533,7 @@
       // 광역버스는 입석 금지 — 잔여좌석이 곧 탑승 가능 여부다(사양서 5.1)
       out.freeSeats = Math.max(0, 41 - segs[0].load);
     }
-    out.seatBase = seatBaseOf(ctx, route.kind, when);   // 실측 여유 비율(D-101)
+    out.seatBase = seatBaseOf(ctx, route, when);   // 실측 여유 비율(D-101)
     return out;
   }
 
@@ -522,6 +555,7 @@
                    busRoute: null, _busById: null, _busByIdFor: null };
     return function (leg) {
       var route = ctx.graph.routes[leg.routeIdx];
+      leg.boardMinutes = legMinutes(ctx, leg);
       var got;
       /* ★ 지정석 노선(도시 간 열차·고속·시외버스)은 셀 재차가 없다 (D-107) ★
          표가 곧 좌석이다. 여기서 안 잡아 주면 「자료 없음 = 서서 간다」(D-25)로 떨어져
@@ -545,7 +579,10 @@
         busCtx.loadCalib = ctx.loadCalib;
         got = busSegments(busCtx, leg, route);
       }
-      if (got) { leg.boardMinutes = got.boardMinutes; leg.outOfRange = got.outOfRange || null; }
+      if (got) {
+        if (got.boardMinutes != null) leg.boardMinutes = got.boardMinutes;
+        leg.outOfRange = got.outOfRange || null;
+      }
       if (got && got.notRunning) { leg.notRunning = true; leg.estimateWhy = got.why; return got; }
       if (got) {
         leg.estimated = got.estimated; leg.estimateWhy = got.why;

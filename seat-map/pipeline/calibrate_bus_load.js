@@ -11,7 +11,8 @@
 두 값이 같아지도록 재차에 곱할 배율 f 를 이분법으로 찾는다(종류별).
 f 는 「우리 추정이 실제보다 몇 배 부풀어 있었나」를 뜻한다.
 
-쓰는 법: node pipeline/calibrate_bus_load.js   → data/bus/load-calib.json
+이전 방식 비교용: node pipeline/calibrate_bus_load.js → data/logs/load-calib-legacy.json
+앱에서 사용하는 요일별 파일은 build_observed.py로 갱신한다.
 */
 'use strict';
 const fs = require('node:fs');
@@ -137,5 +138,6 @@ for (const kind of Object.keys(pool)) {
     '→ 배율', f.toFixed(3),
     '(보정 후', (pModel(rows, f) * 100).toFixed(1) + '%)');
 }
-fs.writeFileSync(path.join(D, 'bus', 'load-calib.json'), JSON.stringify(out));
-console.log('저장: data/bus/load-calib.json');
+fs.mkdirSync(path.join(D, 'logs'), { recursive: true });
+fs.writeFileSync(path.join(D, 'logs', 'load-calib-legacy.json'), JSON.stringify(out));
+console.log('저장: data/logs/load-calib-legacy.json');

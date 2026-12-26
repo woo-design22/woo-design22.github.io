@@ -46,6 +46,7 @@ function attachSplit(change){
     let label=mesentery?(proximal?'line':'flap'):(proximal?'stump':'appendix')
     group.traverse(o=>{if(o.isMesh&&o.name===label&&!dests.includes(o))register(o,true,proximal)})
  }
+ if(mesentery&&bleedingPoint)change.baseZ=pickPoint(proximalFlap,.432,0).z
  change.begin=performance.now()
  releaseMotion=change
  playRelease(change.begin)
@@ -60,13 +61,13 @@ function playRelease(now,complete=false){
     if(t===1)a.array.set(hi)
     else for(let j=0;j<a.array.length;j++)a.array[j]=hi[j]+delta[j]*k
     a.needsUpdate=true
-    if(!margin)finishSurface(obj)
+    if(!margin){finishSurface(obj);poseIslands(obj)}
     else g.computeBoundingSphere()
  }
  if(bleedingPoint&&fx.phase===10){
     bleedingPoint.visible=t>.44
     const a=pickPoint(proximalFlap,.432,0)
-    bleedingPoint.position.copy(a).add(V(0,0,.097))
+    bleedingPoint.position.copy(a).add(V(0,0,spot.z-fx.baseZ))
  }
  if(hems.length)updateHems()
  if(defectRim)placeDefect()

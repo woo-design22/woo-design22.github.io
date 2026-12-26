@@ -352,24 +352,39 @@ sac.layers.set(2)
 cam.layers.disable(2)
 const sutureMat=hardware(0xdce6eb,.935,.18)
 function addFasteners(parent,follow,len,count,vertical,name){
- let g=group(parent)
+ const g=group(parent),seed=prng(229+count+(vertical?143:0))
  for(let i=0;i<count;i++){
-    let s=(i+.49)/count, o=follow(s)
-    let direction=follow(min(.997,s+.026)).sub(follow(max(.002,s-.026))).normalize()
-    let sideways=V(-direction.y,direction.x,0).normalize()
+    const s=(i+.455)/count
+    const direction=follow(min(.997,s+.021)).sub(follow(max(.002,s-.021))).normalize()
+    const sideways=V(-direction.y,direction.x,0).normalize()
     for(let j=0;j<2;j++){
-      let b=o.clone().addScaledVector(sideways,(vertical?-1:1)*(j*.055+.012)).addScaledVector(direction,j*.026)
-      b.z+=.014
-      const a=box(g,sutureMat,b.toArray(),[len,.022,.026])
-      a.quaternion.setFromUnitVectors(V(1,0,0),direction)
+      const b=follow(s+(j*.24-.04)/count).addScaledVector(sideways,(vertical?-1:1)*(j*.048+.008))
+      b.z+=.004+(seed()-.5)*.011-j*.008
+      const pitch=.006*(seed()-.5)
+      const pts=[[-.48,-.027],[-.46,-.002],[-.315,.006],[.31,.007],[.462,-.003],[.48,-.026]].map(([a,h])=>{
+        const q=b.clone().addScaledVector(direction,a*len).addScaledVector(sideways,a*pitch)
+        q.z+=h+pitch*a
+        return q
+      })
+      roundTube(g,sutureMat,pts,count===6?.0086:.0097,10,6)
     }
  }
  combine(g);g.children.forEach(o=>o.name=name)
 }
 function crimp(parent,path,name,mat,r=.049){
- const pts=Array.from({length:39},(_,i)=>path(i/38))
- let o=roundTube(parent,mat,pts,r,67,11,name)
- return t=>{let q=path(t);q.z+=r-.003;return q}
+ const count=name==='line'||name==='flap'?17:6
+ const radius=u=>r*(.78+.095*cos(u*count*TAU+.12)+.267*noise(u*count*1.57,22)+.146*noise(u*count*4.36,63))
+ const pts=Array.from({length:89},(_,i)=>path(i/88))
+ const o=roundTube(parent,mat,pts,r,count*8,13,name)
+ const g=o.geometry,curve=g.parameters.path,{position:p,uv}=g.attributes,q=V()
+ for(let k=0;k<p.count;k++){
+    const u=uv.getX(k),a=TAU*uv.getY(k),center=curve.getPointAt(u)
+    const f=radius(u)/r*(1+.119*cos(a*3+u*15)+.11*noise(9*cos(a)+u*6,3*sin(a)-u*19))
+    q.fromBufferAttribute(p,k).sub(center).multiplyScalar(f).add(center)
+    p.setXYZ(k,q.x,q.y,q.z)
+ }
+ g.computeVertexNormals();g.computeBoundingSphere()
+ return t=>{let q=path(t);q.z+=radius(t)-.004;return q}
 }
 function finishMargins(){
  const edgeMaterial=mesoLip
@@ -377,7 +392,7 @@ function finishMargins(){
  addFasteners(staples,ridge,.086,17,false,'line')
  spot=ridge(.432);spot.z+=.032
  if(distalFlap){
-    const edge=crimp(dynamic,s=>pickPoint(distalFlap,s,1),'flap',edgeMaterial,.061)
+    const edge=crimp(dynamic,s=>pickPoint(distalFlap,s,1),'flap',endLip,.061)
     addFasteners(dynamic,edge,.086,17,true,'flap')
  }
  if(cut){
@@ -393,22 +408,25 @@ function finishMargins(){
  }
  if(bleed){
     bleedingPoint=group(staples);bleedingPoint.position.copy(spot)
-    grid(bleedingPoint,vein,'bleed',21,51,(u,v)=>{
+    grid(bleedingPoint,vein,'bleed',25,62,(u,v)=>{
       const t=(v-.5)*TAU,rad=sin(PI*u)
-      const rough=1+.091*cos(5*t)+.083*sin(t*3+.49)+.035*noise(4*u,cos(t)*3)
-      let x=cos(t)*rad*.221*rough,y=sin(t)*rad*.116*rough
-      let z=-.044+.111*cos(PI*u)+.194*y-.012*noise(x*14,y*15)
-      let pt=V(x,y+.032*cos(14*x),z)
-      pt.ao=.68+.28*sqrt(max(0.,1.-rad));return pt
+      const m=cos(t),n=sin(t),w=rad*(1+.143*noise(m*4,n*3)+.139*cos(2*t+.87))
+      const x=m*w*.212-.036*w*w
+      const y=n*w*.135-.061*w*w+.026*sin(15*x)
+      const z=-.048+.096*cos(PI*u)+.161*y-.016*noise(x*13,y*15)
+      const pt=V(x,y,z)
+      pt.ao=.74+.25*sqrt(max(0.,1.-rad));pt.u=x;pt.v=y
+      return pt
     },true)
-    ball(bleedingPoint,vein,[.033,-.078,-.068],[.082,.088,.072],'bleed')
-    ball(bleedingPoint,vein,[-.122,.121,-.108],[.09,.112,.049],'bleed')
  }else if(variant){
     clipApplied=group(staples);clipApplied.position.copy(spot)
     roundTube(clipApplied,bronze,[[.072,.16,-.077],[.05,.101,.053],[-.08,-.137,.04]],.036,14,7,'line')
     roundTube(clipApplied,silver,[[.11,.12,-.084],[.098,.078,.056],[-.043,-.163,.03]],.017,14,7,'line')
  }
 }
-const mesoLip=tissueMat(7,[.824,.526,.34],.72),rootLip=tissueMat(7,[.799,.421,.358],.72)
+const mesoLip=tissueMat(9,[.966,.952,.926],.72),endLip=tissueMat(9,[.956,.964,.929],.73)
+const rootLip=tissueMat(9,[.969,.911,.906],.77)
+mesoLip.uniforms.variation.value=1
+rootLip.uniforms.variation.value=2
 left.visible=false
 retractTools()

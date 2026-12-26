@@ -125,11 +125,11 @@ function network(type){
    fork(.54,.59,.3,.284,4,'#ff0000',2)
  }else if(type===3){
    const trunk=[[.07,.71],[.21,.684],[.343,.659],[.439,.67],[.59,.641],[.706,.669],[.828,.624],[.938,.606]]
-   paint(trunk,5.9,'#cc1300',.74)
+   paint(trunk,7.26,'#cc1300',.87)
    paint(trunk.map(([x,y],i)=>[x+.002,y-.023-.012*sin(i*2.37)]),5.2,'#1200e3',.59)
    for(let i=0;i<14;i++){
      let s=.173+i*.056
-     fork(s,.641+.043*rng(),-1.408+(rng()-.5)*1.29,.179+rng()*.198,1.74+2.83*rng(),i%4?'#ff0000':'#0000f4',3)
+     fork(s,.641+.043*rng(),-1.408+(rng()-.5)*1.29,.179+rng()*.198,2.32+3.17*rng(),i%4?'#ff0000':'#0000f4',3)
      if(i%3===0)fork(s,.29,1.3+(rng()-.5)*1.08,.18,1.62,'#ee0000',2)
    }
  }else{
@@ -139,12 +139,30 @@ function network(type){
      fork(x,side?.81:.182,a+(rng()-.5)*.83,.21+rng()*.24,1.9+rng()*4.6,(i%3)?'#ff0000':'#0000ff',3)
    }
  }
+ // Uneven, paired subserosal branches enter from the mesenteric side.
+ // The extra branches are absent on the mesoappendix picking map.
+ if(type===0||type===1){
+    for(let zone=0;zone<(type?5:8);zone++){
+       let x=(zone+.07+.82*rng())/(type?5:8),y=rng()>.5?.731:.269
+       let dir=y>.5?-1:1,pts=[[x,y]],dx=.05*(rng()-.5)
+       for(let i=1;i<=14;i++){
+          x+=dx*.52+(rng()-.5)*.012
+          y+=dir*(.009+.012*rng())
+          dx=dx*.77+(rng()-.5)*.018
+          pts.push([x,y])
+          if(i%3===1)fork(x,y,dir*1.55+(i%2?-1:1)*(.54+rng()*.72),.047+.122*rng(),1.83+rng()*2.08,i%3&&zone%2?'#0000ff':'#ff0000',2)
+       }
+       paint(pts,4.3+3.4*rng(),'#2200cb',.68,.092)
+       if(zone%3)paint(pts.map(([a,b],i)=>[a+.004+.002*sin(i*.61+zone),b-.002]),3.3+1.6*rng(),'#f40600',.74,.15)
+    }
+ }
  const map=new T.CanvasTexture(canvas)
  map.flipY=false;map.anisotropy=2
  map.userData.samples=type===2?c.getImageData(0,0,W,H).data:null
  return map
 }
 const loopsMap=network(0),colonMap=network(1),arteryMap=network(2)
+lens.uCecalFlow=uni(colonMap)
 const ileumMat=tissueMat(0,[1,.978,.994],.89,loopsMap)
 const colon=tissueMat(3,[1,.956,.96],.76,colonMap)
 const gut=tissueMat(0,[.935,.892,.913],.78,loopsMap)
@@ -155,7 +173,7 @@ const floorMat=tissueMat(5,[.88,.91,.89],.5)
 const defectWall=tissueMat(7,[.52,.293,.191],.43)
 const dark=tissueMat(7,[.28,.107,.105],.43)
 const pool=tissueMat(7,[.928,.733,.409],.99)
-const vein=tissueMat(7,[.615,.135,.142],.97)
+const vein=tissueMat(10,[.832,.99,.949],.97)
 // Swept elliptical sections with a parallel orientation on the abdominal plane.
 function framePath(nodes,count){
  const path=new T.CatmullRomCurve3(nodes.map(p=>Array.isArray(p)?V(...p):p))
@@ -167,7 +185,7 @@ function framePath(nodes,count){
  return {path,frames}
 }
 function serpentine(nodes,r,name,seed,mat=gut){
- let n=mobile?88:104,m=mobile?41:46
+ let n=name==='ileum'?(mobile?134:172):(mobile?88:104),m=name==='ileum'?54:(mobile?41:46)
  let {path,frames}=framePath(nodes,n)
  let l=path.getLength()
  let o=grid(field,mat,name,n,m,(u,v,i)=>{
@@ -177,11 +195,15 @@ function serpentine(nodes,r,name,seed,mat=gut){
    let m0=seed+s*.74, Q=noise(m0,si*1.32+co)
    let f=noise(s*3.7+seed,co*1.3-si*1.14)
    let roll=.035*sin(s*4.38+si*1.97+2.1*N(seed,s*1.07))
-   let e=1+.086*Q+.022*f+roll+.057*cos(h*2+.59*sin(s*1.11))
+   const crinkle=sin(6.11*s+2.18*si+1.37*noise(s*1.36+seed,si*1.24+co))
+   const tight=pow(.5+.5*crinkle,4.7)*S(-.32,.33,N(s*1.12+seed,si*2+co))
+   const buckle=.047*sin(2.46*s+si*3.08+seed)*S(.21,.91,co)
+   const flatten=.079*si*si*sin(1.41*s+seed+.99*Q)
+   let e=1+.116*Q+.033*f+roll+.066*cos(h*2+.59*sin(s*1.11))+buckle-.087*tight+flatten
    let q=p.clone().addScaledVector(a,d*si*e).addScaledVector(b,d*co*e*(.88+.06*N(seed,s*.65)))
    q.u=s/(5.18+sin(seed*4.3)*1.3)+seed*.22
    q.v=(v-.5)*1.31+.55+.022*Q+.11*sin(seed)
-   q.ao=.5+.47*S(-.14,.9,co)+.07*Q+.65*roll
+   q.ao=.47+.49*S(-.14,.9,co)+.095*Q+.65*roll-.154*tight
    return q
  },true)
  o.path=path;return o
@@ -210,7 +232,7 @@ function makeCecum(){
    let und=1+.058*sin(a*3+.6*h)+.065*noise(1.64*h+18,sa*3.3+ca*1.6)
    let tiny=.026*noise(h*5.54+11.2,sa*7.44+ca*4.3)+.011*noise(h*12+6,sa*15+ca*9.4)
    let local=bell((a-rootA)/.22)*bell(delta/.487)
-   let R=rad*(und+tiny-.122*haustra*(1-.73*band)-.027*band)+.25*local
+   let R=rad*(und+tiny-.148*haustra*(1-.78*band)-.027*band)+.25*local
    let p=V(x0-sa*R,h+.077*sa*cos(h*2)+.042*noise(ca*5,sa*3+h*1.46),z0+ca*R*.93)
    p.u=.06+(h+1.9)*.182;p.v=.04+.78*(v-.20)*2.96
    p.a=band;p.b=haustra
@@ -337,7 +359,7 @@ function buildRing(path,t,part){
     const h=TAU*(v-.5),c=cos(h),s=sin(h)
     const focal=variant?sq((t-.794)/.033)+sq((v-.461)/.066):400
     const defect=exp(-.94*focal)
-    const irr=.067*noise(17*t+2.33,s*2.33+c*2.7)+.027*noise(42*t+13,c*5.37+s*4.6)+.012*N(83*t-s*1.2,c*9-s*6)
+    const irr=(.067*noise(17*t+2.33,s*2.33+c*2.7)+.027*noise(42*t+13,c*5.37+s*4.6)+.012*N(83*t-s*1.2,c*9-s*6))*(1+(.49+.36*variant)*S(.267,.758,t))
     const wrinkle=.046*sin(32*t+1.76*c+.46*sin(h*3))
     let radial=r*(1.+irr+wrinkle-.4*defect+.068*bell((focal-1.9)/1.5))
     let q=p.clone().addScaledVector(a,s*radial*(1+.17*end))
@@ -373,11 +395,25 @@ function buildRig(parent,name,m,n,k,sample,ring=false,reverse=false){
 function makeVermiform(parent,part=0){
  const p=corePath(variant,0),q=corePath(variant,1)
  const t0=part===2?rootU:0,t1=part===1?rootU:1
- return buildRig(parent,part===1?'stump':'appendix',red,part===1?24:132,50,u=>{
+ const shell=buildRig(parent,part===1?'stump':'appendix',red,part===1?24:132,50,u=>{
     let t=mix(t0,t1,u)
     const a=buildRing(p,t,part),b=buildRing(q,t,part)
     return v=>[a(v),b(v),S(.16,.57,t)*(.65+.35*bell((t-.58)/.29)),bell((t-rootU)/.061)*cos(TAU*(v-.5))]
  },true)
+ const attr=shell.geometry.attributes,region=new Float32Array(attr.param.count*2)
+ for(let i=0;i<attr.param.count;i++){
+    const t=attr.param.getX(i),v=attr.param.getY(i)
+    if(t>=.155||part===2)continue
+    const h=TAU*(v-.5),r=mix(1.18,.57,S(0,.084,t))
+    const p=.2844+.056*sin(h)*r,q=.3708+.047*cos(h)*r
+    const j=Math.round(p*cecum.userData.uCount)*(cecum.userData.vCount+1)+Math.round(q*cecum.userData.vCount)
+    let raw=cecum.geometry.attributes.tissue
+    region[2*i]=raw.getX(j);region[2*i+1]=raw.getY(j)
+    attr.tissue.setZ(i,mix(raw.getZ(j),attr.tissue.getZ(i),S(.016,.097,t)))
+ }
+ shell.geometry.setAttribute('contactField',new T.BufferAttribute(region,2))
+ if(part!==1)depositsOnAppendix(shell,variant,part===2)
+ return shell
 }
 function membrane(path,s,t,l,part){
  // S runs root to tip, T runs from appendix to the terminal-ileum mesentery.
@@ -451,6 +487,7 @@ function makeMeso(parent,part=0){
    let a=membrane(path0,s,t,0,part),b=membrane(path1,s,t,1,part)
    return [a,b,S(.08,.59,s)*(1.-S(.15,.75,t)),bell((t-splitV)/.16)]
  })
+ depositsOnMeso(obj,part,variant)
  return obj
 }
 function poseTissue(force=false){
@@ -470,6 +507,7 @@ function poseTissue(force=false){
    applyClosure(rig,squeeze)
    finishSurface(mesh)
    if(mesh===stump||mesh===appendix&&!cut)matchBase(mesh)
+   poseIslands(mesh)
  }
  if(!removed){
    grip=pickPoint(divided?distalFlap:primarySheet,grasp.s,divided?grasp.t/splitV:grasp.t)
@@ -536,70 +574,128 @@ function placeDefect(){
 }
 const poolCenter=V(2.025,-1.59,-.065)
 const baseWall=tissueMat(0,[.84,.64,.598],.86,colonMap)
-const floorPatch=grid(field,baseWall,'wall',90,76,(u,v)=>{
- let x=(u-.5)*7.19,y=(v-.5)*5.99
+function recessHeight(x,y){
  let k=Math.hypot(x*.761,(y-.276*x)*1.267)
+ k+=.136*noise(x*1.81,y*1.39)+.048*noise(x*3.24,y*5.56)
  let n=noise(2*x+6,y*2)
- let trough=-.593+.558*S(.263,1.148,k)
- let h=(trough+.202*n+.07*noise(x*4.43,y*3.83)+.135*bell((k-1.09)/.268)+.025*N(14*x,8*y))
- h-=2.83*S(1.077,2.81,k)
- let q=V(x+poolCenter.x,y+poolCenter.y,h)
- q.ao=.76+.195*n;q.u=.56+.891*u;q.v=.1+.736*v
+ let trough=-.571+.595*S(.236,1.164,k)
+ let h=trough+.183*n+.067*noise(x*4.43,y*3.83)+.099*bell((k-1.106)/.219)+.014*N(14*x,8*y)
+ h-=2.8*S(1.077,2.81,k)
+ return h
+}
+const floorPatch=grid(field,baseWall,'wall',112,96,(u,v)=>{
+ let x=(u-.5)*7.19,y=(v-.5)*5.99
+ let q=V(x+poolCenter.x,y+poolCenter.y,recessHeight(x,y))
+ q.ao=.72+.157*noise(2*x+6,y*2);q.u=.56+.891*u;q.v=.1+.736*v
  return q
 })
+const apronMargins=omentalEdges(field)
+seedMargins(apronMargins)
+markPeritoneum(field)
+const residualFilm=bindRecessFilm(floorPatch)
 const liquidMaterial=makeShader(commonLight+`
- uniform float amount;
+ uniform sampler2D uDetail;
+ uniform float amount,drawDown;
+ uniform vec2 outlet;
  void main(){
    vec3 n=normalView(),v=normalize(cameraPosition-world),l=normalize(uLamp-world);
-   vec4 a=texture2D(uRelief,texCoord*1.9+vec2(.0041,-.0027)*uTime);
-   vec4 b=texture2D(uRelief,texCoord*.68);
-   vec3 wave=normalize(n+vec3((a.xy-.5)*.149+(b.xy-.5)*.036,0.));
-   float vis=shade(2.4);
-   vec3 base=mix(vec3(.529,.279,.138),vec3(.96,.774,.455),.41+.48*b.b);
-   base=mix(base,vec3(.83,.762,.610),smoothstep(.44,.76,a.b)*.36);
-   float hv=clamp(dot(wave,normalize(l+v)),0.,1.);
-   float s=pow(hv,387.);
-   float gleam=pow(hv,61.)+.6*pow(clamp(dot(wave,normalize(l+v+vec3(-.21,.11,.0))),0.,1.),158.);
-   float reflect=pow(1.-max(dot(wave,v),0.),2.51);
-   float z=dot(uLamp-world,uLamp-world);
-   vec3 c=pow(base,vec3(2.2))*(.27+vis*.74*uDist*uDist/z);
-   c*=vec3(.82,.67,.971);
-   c+=vis*(.31*reflect+.130*gleam+.519*s+4.07*pow(s,3.))*vec3(1.,.965,.941);
-   gl_FragColor=vec4(film(c),amount*(.916-.288*smoothstep(.645,.841,texCoord.x)+.066*b.b));
- }`,{amount:uni(.914)},{transparent:true,depthWrite:false})
+   // Film depth follows the local recess. A moving glint runs round the meniscus.
+   vec2 p=texCoord-.5;
+   vec2 rel=p-outlet;
+   float dist=length(rel);
+   float phase=sin(67.*dist+uTime*19.);
+   p+=drawDown*(.11*rel+.064*vec2(rel.y,-rel.x))*(.46+.53*phase);
+   vec4 a=texture2D(uRelief,p*1.48+vec2(.0018,-.0013)*uTime);
+   vec4 b=texture2D(uDetail,p*.91+.065*vec2(a.rg-.5));
+   vec4 e=texture2D(uDetail,p*vec2(1.63,1.42)+.052*(b.rg-.5));
+   float h=feature.x;
+   float depth=smoothstep(-.008,.27,h);
+   float edge=exp(-sq((h-.039)/.055));
+   vec2 swirl=drawDown*rel/max(.01,dist)*(.21*phase+.13)*exp(-6.*dist);
+   vec3 wave=normalize(n+vec3((a.xy-.5)*(.075+.141*edge)+(b.ra-.5)*.078+swirl,0.));
+   float vis=shade(2.7);
+   float particles=sat(b.g*.57+.5*e.b+.54*smoothstep(.569,.769,e.r));
+   float suspension=smoothstep(.17,.87,.55*b.r+.24*e.r+.27*a.b);
+   vec3 base=mix(vec3(.553,.318,.189),vec3(.941,.803,.542),suspension);
+   base=mix(base,vec3(.932,.842,.655),particles*.69);
+   base=mix(vec3(.585,.268,.182),base,.55+.45*depth);
+   vec3 H=normalize(l+v);
+   float nh=sat(dot(wave,H));
+   float s=pow(nh,856.);
+   float glint=pow(sat(dot(wave,normalize(H+vec3(-.122,.094,.0)))),1107.);
+   float fres=pow(1.-sat(dot(wave,v)),3.);
+   float dist2=dot(uLamp-world,uLamp-world);
+   vec3 c=pow(base,vec3(2.2))*(.245+vis*.95*uDist*uDist/dist2);
+   c*=vec3(.888,.708,.971);
+   float sparkle=s*5.9+.26*pow(nh,64.)+glint*3.2+fres*.43;
+   c+=vis*sparkle*vec3(1.,.972,.961);
+   float rim=(.148+.459*b.a)*edge*(.61+.38*e.a);
+   c+=rim*vec3(.421,.347,.214);
+   float alpha=(.168+.681*depth+.22*edge+.12*particles)*amount+.83*sparkle*amount;
+   gl_FragColor=vec4(film(c),sat(alpha)*(1.-smoothstep(.81,.949,st.x)));
+ }`,{amount:uni(.936),drawDown:uni(0),outlet:uni(new T.Vector2())},{transparent:true,depthWrite:false})
 liquidMaterial.forceSinglePass=true
-const airMaterial=hardwareAir()
-function hardwareAir(){
- return makeShader(commonLight+`
+const airMaterial=makeShader(commonLight+`
  void main(){
    vec3 n=normalView(),v=normalize(cameraPosition-world),l=normalize(uLamp-world);
-   float s=pow(max(0.,dot(n,normalize(l+v))),97.);
-   float e=1.-max(0.,dot(v,n));
-   gl_FragColor=vec4(mix(vec3(.464,.285,.178),vec3(1.,.992,.958),sqrt(s)),.09+.58*e+.85*sqrt(s));
+   float h=sat(dot(n,normalize(l+v)));
+   float glint=pow(h,121.)+pow(sat(dot(n,normalize(l+v+vec3(.56,-.51,0.)))),172.);
+   float rim=pow(1.-sat(dot(v,n)),.73);
+   vec3 color=mix(vec3(.516,.293,.201),vec3(.952,.844,.629),smoothstep(.36,.884,rim));
+   gl_FragColor=vec4(mix(color,vec3(1.,.986,.966),sat(3.6*glint)),sat(.06+.54*rim+2.09*glint));
  }`,{},{transparent:true,depthWrite:false})
+airMaterial.forceSinglePass=true
+function liquidHeight(x,y){
+ const d=-.01-recessHeight(x,y)
+ return -.014+.008*noise(x*4,y*2)+.048*bell((d-.025)/.065)
 }
 function makeFluid(){
  const p=group(staples)
- const surface=grid(p,liquidMaterial,'fluid',36,117,(s,t)=>{
-   const a=(t-.5)*TAU,j=1.+.099*sin(3*a)+.072*cos(5*a)+.024*sin(13*a)
-   let x=cos(a)*s*j,y=sin(a)*s*j
-   let q=V(x*1.658,y*.996+.411*x,.023*noise(4*x,3*y)-.91*pow(s,11)+.067*bell((s-.717)/.059)+.01*cos(7*a+s*26)*s)
+ liquidMaterial.uniforms.amount.value=.936;liquidMaterial.uniforms.drawDown.value=0
+ const surface=grid(p,liquidMaterial,'fluid',53,126,(s,t)=>{
+   const a=(t-.5)*TAU,j=1.+.077*sin(3*a)+.049*cos(5*a)+.017*sin(13*a)
+   const x=1.662*cos(a)*s*j,y=.993*sin(a)*s*j+.259*x
+   const h=liquidHeight(x,y)
+   const q=V(x,y,h-.89*pow(s,14))
+   q.u=.5+x*.267;q.v=.5+y*.451;q.a=h-recessHeight(x,y)
    return q
  },true)
  surface.renderOrder=1
- const rng=prng(18)
- for(let i=0;i<27;i++){
-    let x=rng()-.47,y=rng()-.55
-    if(i>9){x=-.078+.35*rng();y=-.281+.169*rng()}
-    let radius=.012+.069*pow(rng(),2.16)
-    let bubble=ball(p,airMaterial,[x*1.749,y*.977+.412*x,.049],[radius,radius,.76*radius],'fluid')
-    bubble.renderOrder=2
+ const rng=prng(941)
+ const bubbles=[],triangles=[]
+ // Use a single batched surface for meniscus bubbles. No bubbles float above
+ // the dry wall, and their parent contracts with the aspirated pool.
+ for(const [u,v,r,count] of [[-.58,-.48,.06,9],[.051,-.588,.04,11],[.65,-.123,.081,10],[.71,.07,.044,9],[-.33,-.22,.026,4]]){
+    const taken=[]
+    for(let i=0;i<count*3&&taken.length<count;i++){
+       const x=u+.447*(rng()-.5),y=v+.227*(rng()-.5)+.147*(x-u)
+       const rad=r*(.25+.81*pow(rng(),2.38))
+       const z=liquidHeight(x,y)
+       if(recessHeight(x,y)>z-.038||taken.some(([xx,yy,rr])=>sq(xx-x)+sq(yy-y)<sq(rr+rad)*.82))continue
+       taken.push([x,y,rad])
+       const offset=bubbles.length/3
+       for(let j=0;j<=5;j++)for(let k=0;k<13;k++){
+          const a=k*TAU/13,b=j*PI*.513/5
+          bubbles.push(x+rad*cos(a)*sin(b),y+rad*sin(a)*sin(b),z+.003+rad*.74*cos(b))
+          if(j<5){
+             const idx=offset+j*13+k,next=offset+j*13+(k+1)%13
+             triangles.push(idx,idx+13,next,next,idx+13,next+13)
+          }
+       }
+    }
  }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(bubbles,3));g.setIndex(triangles);g.computeVertexNormals()
+ const bubblesMesh=mesh(p,g,airMaterial)
+ bubblesMesh.renderOrder=2;bubblesMesh.layers.set(3)
  p.position.copy(poolCenter)
  return p
 }
 
 function anatomy(){
+ lens.uState.value.set(variant,fluid?1:0,bleed?1:0)
+ lens.uMargin.value=divided?1:0
+ for(const piece of residualFilm)piece.visible=!!variant
  let key=[variant,+divided,+cut,+removed,+fluid,+bleed].join('/')
  if(currentTopology===key){poseTissue(true);return}
  currentTopology=key

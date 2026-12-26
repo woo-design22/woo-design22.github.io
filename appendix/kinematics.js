@@ -188,7 +188,10 @@ function steerTissue(t,dt){
    if(a&&drag?.aspirate){
      let q=drag.q;fluidSurface.position.copy(poolCenter).lerp(q,a);fluidSurface.position.z-=.101*a
    }else fluidSurface.position.copy(poolCenter)
-   liquidMaterial.uniforms.amount.value=.925*(1.-S(.63,1,a))
+   liquidMaterial.uniforms.amount.value=.936*(1.-S(.63,1,a))
+   liquidMaterial.uniforms.drawDown.value=a
+   if(a&&drag?.aspirate)liquidMaterial.uniforms.outlet.value.set(.267*(drag.q.x-poolCenter.x),.451*(drag.q.y-poolCenter.y))
+   lens.uState.value.y=1-a
  }
 }
 function driveSurgery(t,dt){

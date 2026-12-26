@@ -70,6 +70,7 @@ const uni=value=>({value})
 let surfaceCopy
 const offsetZero=new T.Vector2()
 const lens={
+  uDetail:uni(surfaceAtlas()),uState:uni(V()),uMargin:uni(0),
   uSurround:uni(null),uReflect:uni(0),uFrameSize:uni(new T.Vector2(1,1)),
   uLamp:uni(V()),uLampMatrix:uni(new T.Matrix4),uDepth:uni(shadeBuffer.depthTexture),
   uRelief:uni(relief),uDist:uni(10),uTime:uni(0),uShadowTexel:uni(1/shadowSize),
@@ -79,6 +80,8 @@ const lens={
 const surfaceVertex=`
   attribute vec2 param;
   attribute float strainField;
+  attribute vec2 contactField;
+  varying vec2 tissueField;
   varying float loadLevel;
   attribute vec3 tissue;
   varying vec2 texCoord,st;
@@ -89,7 +92,7 @@ const surfaceVertex=`
     vec4 p=modelMatrix*vec4(position,1.);
     world=p.xyz;norm=normalize(vec3(vec4(normalMatrix*normal,0.)*viewMatrix));
     sh=uLampMatrix*vec4(world+norm*.012,1.);
-    texCoord=uv;st=param;feature=tissue;loadLevel=strainField;
+    tissueField=contactField;texCoord=uv;st=param;feature=tissue;loadLevel=strainField;
     gl_Position=projectionMatrix*viewMatrix*p;
   }`
 const commonLight=`
@@ -139,10 +142,11 @@ const commonLight=`
 `
 const organicFragment=commonLight+`
   varying float loadLevel;
-  uniform sampler2D uSerosa,uOmentum,uInflamed,uFlow;
+  uniform sampler2D uSerosa,uOmentum,uInflamed,uFlow,uCecalFlow;
   uniform float kind,coating,variation,opacity,uTraction,uDebug;
   uniform vec3 tint;
   uniform vec4 uContact;
+  ${serosalDetailGLSL}
   void main(){
     vec3 V=normalize(cameraPosition-world),d=uLamp-world,L=normalize(d);
     vec3 n=normalView();
@@ -150,7 +154,7 @@ const organicFragment=commonLight+`
     vec4 fold=texture2D(uRelief,uv*.88+.281);
     vec4 grain=texture2D(uRelief,uv*3.41);
     vec2 slope=fold.rg*2.-1.+(grain.rg*2.-1.)*.52;
-    vec3 albedo;
+    vec3 albedo=vec3(1.);
     float smoothness=coating,ao=feature.z;
     float capillary=0.,vascular=0.,transmission=1.;
     vec2 q=uv+vec2(fold.b-.5,grain.b-.5)*.010;
@@ -160,7 +164,20 @@ const organicFragment=commonLight+`
       albedo=mix(albedo,vec3(.952,.694,.577),.12+feature.y*.33);
       albedo*=vec3(1.021,.966,.935);
       slope*=1.25;
-      if(kind==4.||kind==6.){
+      if(kind==6.){
+        vec4 filmMap=texture2D(uDetail,uv*1.27+vec2(.61,.42));
+        vec3 channels=texture2D(uFlow,st+.019*(grain.rg-.5)).rgb;
+        float threads=smoothstep(.116,.68,filmMap.g+.16*fold.b);
+        float lipid=smoothstep(.37,.82,feature.x+.31*(filmMap.r-.5));
+        albedo=mix(vec3(.928,.791,.746)+threads*.13,albedo*vec3(1.027,1.08,.927),lipid);
+        albedo=mix(albedo,vec3(.501,.191,.123),channels.r*.62);
+        albedo=mix(albedo,vec3(.325,.129,.181),channels.b*.53);
+        vascular=channels.r+channels.b;
+        transmission=sat((.11+.798*lipid+.32*threads+.41*vascular)*feature.y);
+        if(transmission<.039)discard;
+        smoothness=.81;
+      }
+      if(kind==4.){
         vec3 vessel=texture2D(uFlow,st+.014*(grain.b-.5)+.005*(fold.rg-.5)).rgb;
         vessel*=.66+.28*fold.b+.15*grain.b;
         float a=vessel.r,ve=vessel.b;
@@ -179,14 +196,14 @@ const organicFragment=commonLight+`
       infl*=vec3(1.02,.969,.885);
       vec3 rosy=mix(base,infl,.39+.34*fold.b);
       albedo=mix(base,mix(rosy,infl,variation),feature.x);
-      vec3 congest=texture2D(uFlow,st+.018*(grain.rg-.5)).rgb;
+      vec3 congest=texture2D(uFlow,st+.009*(grain.rg-.5)).rgb;
       float loadV=smoothstep(.116,.35,st.x)*(.713+.24*variation);
       albedo=mix(albedo,vec3(.526,.108,.092),congest.r*.696*loadV);
       albedo=mix(albedo,vec3(.31,.099,.219),congest.b*.69*loadV);
       vascular=congest.r+congest.b;
       float islands=.43*fold.b+.37*grain.b+.2*texture2D(uRelief,q*8.2).b;
       float fibrin=variation*smoothstep(.381,.758,st.x)*smoothstep(.483,.708,islands);
-      albedo=mix(albedo,vec3(.96,.798,.558),.871*fibrin);
+      albedo=mix(albedo,vec3(.91,.712,.52),.173*fibrin);
       albedo=mix(albedo,vec3(.449,.262,.228),feature.y*.714);
       albedo*=vec3(1.,.942,.91);
       float h=6.2831853*(st.y-.5);
@@ -198,32 +215,54 @@ const organicFragment=commonLight+`
       capillary=max(0.,base.r-base.g-.31);
       smoothness*=.9;
     }else if(kind==8.){
-      // Wavy fascial strands follow the separating leaves in parameter space.
-      vec2 lo=texture2D(uRelief,st*.61+vec2(.212,.701)).rb-.5;
-      vec2 te=vec2(st.x*.73+lo.y*.052,st.y*.123+.036*lo.x);
-      vec4 wisp=texture2D(uRelief,te*2.7);
-      float phase=st.x*96.+st.y*1.5+4.7*lo.y+2.3*lo.x+wisp.r*.65;
-      float fibre=pow(max(0.,sin(phase)),9.)*.6+.35*wisp.r;
-      float fine=pow(max(.0,cos(phase*1.514+st.y*12.+wisp.g*2.7)),12.);
+      // Collagen fans out toward the thicker sides of the separating leaves.
+      vec4 gauze=texture2D(uDetail,vec2(st.x*.47+.193,st.y*.369-.184)+.016*(grain.rg-.5));
+      vec2 a=vec2(st.x+.033*(gauze.r-.5)+.077*(fold.b-.5),st.y);
+      float pull=a.x*57.+a.y*(7.8*a.x-4.6)+4.8*gauze.r+8.*fold.b;
+      float crosswise=pow(.5+.5*sin(pull+2.8*sin(a.y*4.6)),14.);
+      float slant=pow(.5+.5*sin(.641*pull+a.y*19.5+3.6*grain.b),24.);
+      float fine=max(.0,.686*gauze.g+.24*slant+.26*crosswise);
       float border=min(min(st.y,1.-st.y),min(st.x,1.-st.x));
-      transmission=(.23+.77*smoothstep(.018,.236,border))*(.62+.25*fibre+.21*fine+.092*wisp.b);
-      transmission=min(1.,transmission);
+      float thick=smoothstep(.332,.773,gauze.r+.093*fine);
+      transmission=(.41+.57*smoothstep(.02,.096,border))*sat(.29+.64*thick+.63*fine);
       albedo=texture2D(uSerosa,q+vec2(.268,-.077)).rgb;
-      albedo=mix(albedo,vec3(1.,.88,.84),.203+fibre*.551+.21*fine);
-      albedo*=.857+.191*wisp.b;
-      slope=slope*.78+vec2(.021,wisp.r-.5)*.521;
+      albedo=mix(albedo,vec3(.99,.887,.811),.12+.39*thick+.487*fine);
+      albedo*=.904+.129*gauze.a;
+      slope=slope*.86+vec2(gauze.a-.5,gauze.g-.42)*.35;
       smoothness=.92;
     }else if(kind==5.){
       albedo=texture2D(uSerosa,q).rgb*vec3(.9,.63,.65);
+    }else if(kind==9.){
+      // Compressed folded margin. One path through two different substrates.
+      vec2 edgeUV=uv*vec2(.91,.164)+vec2(.173*variation,.327);
+      vec4 m=texture2D(uDetail,edgeUV+.024*(grain.rg-.5));
+      float crown=.5+.5*sin(uv.x*(variation>1.5?37.7:106.81)+1.6*fold.b+2.*m.r);
+      float pallor=smoothstep(.27,.732,.18*grain.b+.37*m.r+.16*m.a+.21*crown+.18*m.g);
+      vec3 pulp=mix(texture2D(uOmentum,edgeUV).rgb,texture2D(uSerosa,edgeUV).rgb,variation>1.5?.92:.473);
+      albedo=mix(pulp*vec3(.864,.675,.751),vec3(.997,.877,.758),pallor*.858);
+      float dots=smoothstep(.593,.744,.74*m.a+.389*m.g+.136*m.b+.234*(1.-crown));
+      albedo=mix(albedo,vec3(.497,.157,.155),dots*.612);
+      if(variation>.5&&variation<1.5){
+        float broken=exp(-sq((uv.x-.432+.057*(m.r-.5))/.123))*uState.x;
+        albedo=mix(albedo,vec3(.497+.136*uState.z,.083,.08),broken*(.442+.36*m.r+.17*m.a));
+      }
+      smoothness=.617+.232*m.r;
+      slope=.42*slope+vec2(crown-.5,m.g-.37)*.65;
+    }else if(kind==10.){
+      vec4 meniscus=texture2D(uDetail,uv*.273);
+      float red=.77+.134*fold.b-.096*meniscus.r;
+      albedo=vec3(red,.066+.024*meniscus.g,.115+.029*grain.b);
+      smoothness=.982;
+      slope*=.11;
     }else if(kind==7.){
       albedo=vec3(1.);
     }else{
       albedo=texture2D(uSerosa,q).rgb;
-      vec3 vessels=texture2D(uFlow,st).rgb;
+      vec3 vessels=texture2D(uFlow,st+.006*vec2(fold.b-.5,grain.b-.5)).rgb;
       capillary=max(0.,albedo.r-albedo.g-.269);
       albedo-=vec3(.13,.41,.34)*capillary;
-      albedo=mix(albedo,vec3(.55,.13,.12),vessels.r*.438);
-      albedo=mix(albedo,vec3(.35,.17,.255),vessels.b*.359);
+      albedo=mix(albedo,vec3(.424,.091,.101),vessels.r*.669);
+      albedo=mix(albedo,vec3(.309,.132,.259),vessels.b*.586);
       vascular=vessels.r+vessels.b;
       if(kind==3.){
         // Taeniae are part of the wall, not cords suspended on top.
@@ -233,12 +272,52 @@ const organicFragment=commonLight+`
       }
     }
     albedo*=tint;
+    vec3 wetFinish=vec3(0.);
+    if(kind<7.)wetFinish=peritonealFinish(albedo,smoothness,slope,uv,fold,grain,vascular,kind);
+    if(kind==4.&&uMargin>.5){
+       vec4 s=texture2D(uDetail,uv*2.17+.023*grain.rg);
+       float hem=exp(-sq((st.y-.545)/(.029+.049*s.r)));
+       albedo=mix(albedo,vec3(.983,.813,.755),hem*.48);
+       if(st.y>=.545&&uState.x>.5){
+          // Residual staining stays on the retained leaf after haemostasis.
+          vec2 a=(st-vec2(.432,.545))/vec2(.119,.086);
+          a+=vec2(.43*(s.r-.5),.41*(s.a-.49));
+          float edge=length(a)+.51*(s.r-.51)+.3*(grain.b-.52);
+          float film=(1.-smoothstep(.28,1.2,edge))*(.716+.21*uState.z);
+          albedo=mix(albedo,vec3(.414+.191*uState.z,.089,.095),film);
+          wetFinish.z+=film*.427;
+          smoothness=mix(smoothness,.958,film);
+       }
+    }
+    if(kind==2.&&st.x<.14){
+       // Match the complete scattering inputs of the parent wall on the skirt.
+       float z=6.2831853*(st.y-.5);
+       float rad=mix(1.18,.57,smoothstep(0.,.084,st.x));
+       vec2 cst=vec2(.2844,.3708)+vec2(.056*sin(z),.047*cos(z))*rad;
+       vec2 cuv=vec2(.06+(1.96+2.25*sin(-1.570796+min(1.,cst.x/.36)*1.570796))*.182,.04+.78*(cst.y-.20)*2.96);
+       vec4 a=texture2D(uRelief,cuv*.88+.281),b=texture2D(uRelief,cuv*3.41);
+       vec2 delta=vec2(a.b-.5,b.b-.5);
+       vec3 ccol=texture2D(uSerosa,cuv+.010*delta).rgb;
+       vec3 cvein=texture2D(uCecalFlow,cst+.006*delta).rgb;
+       ccol-=vec3(.13,.41,.34)*max(0.,ccol.r-ccol.g-.269);
+       ccol=mix(ccol,vec3(.424,.091,.101),cvein.r*.669);
+       ccol=mix(ccol,vec3(.309,.132,.259),cvein.b*.586);
+       ccol=mix(ccol,vec3(.996,.814,.711),tissueField.x*(.72+.17*b.b));
+       ccol*=vec3(1.,.956,.96)*(1.-.082*tissueField.y);
+       vec2 cslope=a.rg*2.-1.+(b.rg*2.-1.)*.52;
+       float cGloss=.76,cV=cvein.r+cvein.b;
+       vec3 cwet=peritonealFinish(ccol,cGloss,cslope,cuv,a,b,cV,3.);
+       float join=1.-smoothstep(.023,.129,st.x+.019*delta.x);
+       albedo=mix(albedo,ccol,join);slope=mix(slope,cslope,join);
+       smoothness=mix(smoothness,cGloss,join);wetFinish=mix(wetFinish,cwet,join);
+       fold=mix(fold,a,join);grain=mix(grain,b,join);vascular=mix(vascular,cV,join);
+    }
     albedo=mix(albedo,vec3(.986,.805,.677),.53*loadLevel);
     slope*=1.-.38*loadLevel;
     albedo*=1.+(fold.b-.5)*.11+(grain.b-.5)*.044;
     mat3 tf=tangentFrame(n,world,texCoord);
     vec3 normal=normalize(n+tf*vec3(slope*(.105+.07*(1.-smoothness)),0.));
-    float relief=albedo.g*.052+vascular*.022;
+    float relief=albedo.g*.038+vascular*.022+wetFinish.x*.031+wetFinish.z*.0024;
     vec3 v1=dFdx(world),v2=dFdy(world);
     vec3 ax=cross(v2,n),ay=cross(n,v1);
     float det=dot(v1,ax);
@@ -258,7 +337,7 @@ const organicFragment=commonLight+`
     // Figure 2b (Kolbinger et al. 2026) was a visual reference for scene
     // averages. These coefficients are not calibrated tissue spectra.
     float fatty=(kind==1.||kind==4.||kind==6.)?1.:0.;
-    vec3 fieldTint=mix(vec3(.715,.594,.956),vec3(.781,.721,1.174),fatty);
+    vec3 fieldTint=mix(vec3(.713,.592,1.013),vec3(.768,.712,1.249),fatty);
     if(kind==8.)fieldTint=vec3(.897,.793,1.468);
     if(kind==7.)fieldTint=vec3(.93,.872,.952);
     float stain=(grain.b-.5)*.53+(fold.b-.5)*.88;
@@ -268,8 +347,8 @@ const organicFragment=commonLight+`
     // A second glancing lobe and a narrow wet coat reproduce the endoscope light.
     vec3 H=normalize(L+V);
     float nh=sat(dot(normal,H)), fres=.035+.22*pow(1.-sat(dot(normal,V)),4.);
-    float gloss=mix(208.,1274.,smoothness)*(.65+.55*grain.b);
-    float spec=pow(nh,gloss)*gloss*.21+pow(nh,87.)*2.5;
+    float gloss=mix(161.,1530.,smoothness)*(.52+.53*grain.b+.44*wetFinish.z);
+    float spec=pow(nh,gloss)*gloss*.278+pow(nh,87.)*1.68;
     vec3 H2=normalize(H+vec3(.022,-.032,.0));
     // A long tail from the film of fluid on the serosal surface.
     float glossWidth=.067+.038*fold.b;
@@ -277,22 +356,30 @@ const organicFragment=commonLight+`
     float d2=1.+nh*nh*(w2-1.);
     spec+=.218*w2/max(.000001,d2*d2);
     spec+=pow(sat(dot(H2,normal)),gloss*1.9)*88.;
-    float sheen=spec*fres*smoothness*visibility*max(.0,nl)*distanceLight*1.49;
+    float sheen=spec*fres*smoothness*visibility*max(.0,nl)*distanceLight*1.64;
     // Very fine, isolated highlights remain visible when the main light is oblique.
     vec3 microN=normalize(normal+tf*vec3((texture2D(uRelief,uv*6.45).rg-.5)*.38,0.));
     float pearly=pow(sat(dot(microN,H)),2120.);
-    sheen+=pearly*2.29*smoothness*distanceLight*visibility;
+    sheen+=pearly*(2.49+wetFinish.y*3.)*smoothness*distanceLight*visibility;
+    sheen*=.774+.914*wetFinish.z+.97*wetFinish.y;
+    // A finite ring of illumination in the scope reflects off the moving fluid.
+    vec3 oblique=normalize(normal+tf*vec3((grain.rg-.5)*.18,0.));
+    vec3 glintAxis=reflect(-V,oblique);
+    float ringAngle=length(glintAxis-L);
+    float rimLight=exp(-sq((ringAngle-.131)/.049));
+    sheen+=rimLight*.941*smoothness*smoothness*visibility*distanceLight*(.33+.63*wetFinish.z+.92*wetFinish.y);
+    sheen+=.317*pow(nh,41.)*visibility*fres*distanceLight*smoothness;
     color+=vec3(1.,.972,.928)*sheen;
     color+=.018*contour*vec3(1.,.75,.55)*smoothness;
     float contact=1.-smoothstep(.063,.328,length(world-uContact.xyz));
     color=mix(color,color*vec3(1.142,1.393,1.517),contact*uContact.w);
-    vec3 outColor=film(color*1.18);
+    vec3 outColor=film(color*1.207);
     outColor=mix(outColor,vec3(.075,.967,.798),uDebug*smoothstep(.01,.57,loadLevel)*.87);
     gl_FragColor=vec4(outColor,opacity*transmission);
   }`
 function makeShader(fragment,uniforms={},opt={}){
  const m=new T.ShaderMaterial({uniforms:{...lens,...uniforms},vertexShader:surfaceVertex,fragmentShader:fragment,side:T.DoubleSide,...opt})
- m.defaultAttributeValues={...m.defaultAttributeValues,param:[0,0],tissue:[0,0,1],strainField:[0]}
+ m.defaultAttributeValues={...m.defaultAttributeValues,param:[0,0],contactField:[0,0],tissue:[0,0,1],strainField:[0]}
  return m
 }
 const emptyMap=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
@@ -421,6 +508,9 @@ function indirectLight(){
    renderer.render(nearScene,screenCam)
    screenUniforms.nearSize.value.set(w,h)
 }
+// Overscan leaves enough source pixels for the edge of the distorted lens.
+// Use the same factor for the projection, sampling, labels and hit tests.
+const scopeOverscan=.957
 const screenUniforms={nearSize:uni(new T.Vector2()),nearImage:uni(nearTarget.texture),transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
   pixel:uni(new T.Vector2()),ratio:uni(1),focusZ:uni(10),lensMode:uni(1),clock:uni(0),quality:uni(1)}
 const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:false,depthTest:false,
@@ -459,9 +549,9 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
  void main(){
     vec2 xy=v*2.-1.;
     float rad=dot(xy,xy);
-    vec2 pos=.5+.5*xy*(1.+.045*lensMode*(rad-.78));
+    vec2 pos=.5+.5*xy*(1.+.045*lensMode*(rad-.78))*mix(1.,${scopeOverscan},lensMode);
     float z=depthAt(pos);
-    float blur=min(3.6,.17+max(abs(z-focusZ)/focusZ-.115,0.)*7.);
+    float blur=min(3.6,.086+max(abs(z-focusZ)/focusZ-.127,0.)*6.85);
     float rim=smoothstep(.7,1.65,rad)*lensMode;
     vec2 off=pixel*(.48+rim*.48+blur);
     vec3 c=texture2D(colorImage,pos).rgb;
@@ -470,19 +560,20 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
     vec3 scatterDiff=vec3(0.);
     if(diffuseLight>.5){
        vec3 filtered=diffused(transport,pos,z,vec2(0.,1.2071));
-       scatterDiff=(filtered-c)*vec3(.64,.495,.341);
+       scatterDiff=(filtered-c)*vec3(.519,.356,.257);
     }
     c=mix(c,d,clamp(blur+.34,0.,1.));
     c+=scatterDiff;
-    c+=max(vec3(.0),glow-.705)*.271;
+    c+=max(vec3(.0),glow-.668)*.31;
     float ao=occlusion(pos,z)*mix(.49,1.,lensMode);
     c*=1.-vec3(.64,.79,.84)*ao;
     c.r=mix(c.r,texture2D(colorImage,pos+xy*pixel*.89).r,rim*.43);
     c.b=mix(c.b,texture2D(colorImage,pos-xy*pixel*.86).b,rim*.44);
-    float fall=1.-.158*rad-.089*rad*rad;
+    float fall=1.-.163*rad-.083*rad*rad;
     float crop=1.-smoothstep(1.20,1.43,rad);
     c*=mix(1.-.12*rad,fall*crop,lensMode);
     c=clamp((c-.43)*1.045+.43,.0,1.);
+    c+=lensMode*vec3(.018,.012,.021)*(1.-smoothstep(.016,.267,c.g));
     float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy)+floor(clock*15.),vec2(.06711,.00584))));
     c+=.009*(grain-.5);
     gl_FragColor=vec4(max(vec3(.012,.009,.013),c),1.);
@@ -535,6 +626,8 @@ function render(t){
  renderer.info.reset()
  const dt=min(.1,(t-lastFrameT)*.001)
  lastFrameT=t
+ const scale=inside?scopeOverscan:1
+ if(cam.zoom!==scale){cam.zoom=scale;cam.updateProjectionMatrix()}
  const d=(inside?10.22:13)*max(1,1.18/(inside?max(.706,cam.aspect):cam.aspect))/(inside?zoom:1)
  const at=V(0,inside?-.31:0,inside?1.1:0)
  if(inside&&typeof focusOffset!=='undefined')at.add(focusOffset)
@@ -569,12 +662,20 @@ function render(t){
  const twoPass=inside&&typeof steelBodies!=='undefined'&&steelBodies.some(o=>o.visible)
  lightCam.layers.enable(1)
  cam.layers.set(0)
+ if(inside)cam.layers.enable(3)
  lens.uReflect.value=0
  lens.uSurround.value=null
  scene.overrideMaterial=depthMat
  renderer.setRenderTarget(shadeBuffer)
- renderer.render(scene,lightCam)
- scene.overrideMaterial=null
+ // The thin folds attenuate transmitted light through their material;
+ // exclude them only while drawing the opaque shadow map. Their normal
+ // pick layer stays consistent with the rest of the peritoneum.
+ for(const leaf of apronMargins)leaf.layers.set(3)
+ try{renderer.render(scene,lightCam)}
+ finally{
+   for(const leaf of apronMargins)leaf.layers.set(0)
+   scene.overrideMaterial=null
+ }
  renderer.setRenderTarget(frameBuffer)
  renderer.setClearColor(inside?0x120606:0x08131a)
  renderer.render(scene,cam)
@@ -592,7 +693,7 @@ function render(t){
  renderer.render(outputScene,screenCam)
 }
 function rayFromUV(x,y){
- const k=inside?1+.045*(x*x+y*y-.78):1
+ const k=inside?scopeOverscan*(1+.045*(x*x+y*y-.78)):1
  mouse.set(x*k,y*k)
  ray.setFromCamera(mouse,cam)
 }
@@ -604,6 +705,7 @@ function hit(e){
 }
 function projectToView(p){
  const a=p.clone().add(body.position).project(cam)
+ if(inside){a.x/=scopeOverscan;a.y/=scopeOverscan}
  let q=1
  if(inside)for(let i=0;i<6;i++)q=1/(1+.045*((a.x*a.x+a.y*a.y)*q*q-.78))
  const r=canvas.getBoundingClientRect()

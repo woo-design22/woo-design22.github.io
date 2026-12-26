@@ -18,7 +18,7 @@ const canvas=document.createElement('canvas')
 $('view').prepend(canvas)
 const options={alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false}
 const gl=canvas.getContext('webgl2',options)||canvas.getContext('webgl',options)
-if(!gl){$('view').insertAdjacentHTML('beforeend','<div class="glnotice">3D 화면을 열지 못했습니다. 하드웨어 가속을 지원하는 브라우저에서 다시 열어 주세요.</div>');throw new Error('WebGL unavailable')}
+if(!gl){displayIssue('브라우저에서 3D 그래픽 기능(WebGL)을 사용할 수 없습니다.');throw new Error('WebGL unavailable')}
 const renderer=new T.WebGLRenderer({...options,canvas,context:gl})
 renderer.autoClear=true
 renderer.info.autoReset=false
@@ -511,6 +511,21 @@ function resize(){
 new ResizeObserver(resize).observe($('view'))
 resize()
 Promise.all(prepared).then(()=>{lightingReady=true;document.body.classList.add('is-ready')})
+ .catch(()=>displayIssue('조직 이미지를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요.'))
+let graphicsPaused=false
+canvas.addEventListener('webglcontextlost',event=>{
+ event.preventDefault()
+ graphicsPaused=true
+ if(typeof cancel==='function')cancel()
+ displayIssue('화면이 돌아오면 이어서 진행하세요. 계속 이 화면이 보이면 다른 앱을 닫고 다시 열어 주세요.',true)
+})
+canvas.addEventListener('webglcontextrestored',()=>{
+ if($('startupNotice').dataset.temporary!=='true')return
+ resize()
+ lastFrameT=0
+ graphicsPaused=false
+ $('startupNotice').hidden=true
+})
 let lastFrameT=0
 function render(t){
  if(!lightingReady)return

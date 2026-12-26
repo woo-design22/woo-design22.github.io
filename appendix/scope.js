@@ -66,11 +66,15 @@ function centerOnTarget(){
 let wideView=false
 function focusView(on=!wideView){
   if(on&&(!inside||drag))return
+  picker(false)
   wideView=on
   document.body.classList.toggle('wide-view',on)
   const b=$('wideToggle')
   b.title=b.ariaLabel=on?'기본 화면으로 돌아가기 (F)':'수술 시야 크게 보기 (F)'
   b.setAttribute('aria-pressed',String(on))
+  document.querySelector('aside').inert=on
+  document.querySelector('header').inert=on
+  document.querySelector('footer').inert=on
   b.innerHTML=ico(on?'exitIcon':'expandIcon')
   resize()
   if(on)requestAnimationFrame(()=>{if(wideView)resize()})

@@ -53,6 +53,14 @@ function start(v){
  fluid=!!v
  homeCamera();resetMovement();anatomy();show()
 }
+function goToCase(){
+ if(step!==0||revision)return
+ const brief=document.querySelector('aside')
+ const vertical=brief.scrollHeight<=brief.clientHeight+1
+ const smoothScroll=matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'
+ if(vertical)brief.scrollIntoView({behavior:smoothScroll,block:'start'})
+ else brief.scrollTo({top:$('title').getBoundingClientRect().top-brief.getBoundingClientRect().top+brief.scrollTop-6,behavior:smoothScroll})
+}
 function openAtlas(){
  settle()
  returnTo=step
@@ -97,9 +105,18 @@ function setHeading(){
  $('hero').textContent=['복강경 충수절제술','치료 방침 결정','마취 전 안전 확인'][step]||
  (step===22?'증례 검토':step===20?'회복실 인계':variant?'수술 후 4일째':'퇴원 전 확인')
  $('lede').textContent=step===0?(variant?'발열과 복막 자극 · 통증 발생 36시간':'우하복부 통증 · 통증 발생 14시간'):step===1?'환자와 치료 방법을 상의합니다.':step===2?'환자 정보와 마취 위험을 확인합니다.':step===22?'증례 진행 시간 '+timeString(elapsed)+'　·　재시도 '+errors+'회':step===20?'수술 중 소견을 바탕으로 다음 치료를 결정합니다.':variant?'열이 다시 오르고 복통이 심해졌습니다.':'회복 상태와 퇴원 후 계획을 검토합니다.'
+ if(step===0&&mobile)$('heroCode').textContent='가상 증례 0'+(variant+1)+'　·　의료 교육용 아님'
  $('heroActions').hidden=step!==0
 }
+function picker(on){
+ const b=$('toolTrigger')
+ on=!!(on&&b&&!lockedJaw&&!drag)
+ if(on&&look)mode(false)
+ $('toolPicker').hidden=!on
+ if(b)b.setAttribute('aria-expanded',String(on))
+}
 function show(){
+ picker(false)
  if(!freeMotion)pivot=null
  portBar()
  resetGrip();look=false;tool=0;marker=markedPoint=null;assist=false;tipMessage=''
@@ -109,7 +126,7 @@ function show(){
  if(wideView)focusView(false)
  left.visible=!!(inside&&lift>.85&&!removed)
  if(left.visible)place(left,grip,true)
- for(let k of ['controls','actions','tag','toolTip'])$(k).replaceChildren()
+ for(let k of ['controls','actions','tag','toolTip','toolGrid','widePrompt'])$(k).replaceChildren()
  say('')
  $('actions').className=''
  document.body.classList.toggle('lap',inside)
@@ -140,7 +157,16 @@ function show(){
    })
  }
  function controls(){
-   btn('controls',revision?'관찰':'기구',()=>mode(false),true,revision?'camIcon':'handsIcon')
+   const select=btn('controls',revision?'관찰':'기구',()=>{
+     if($('actions').classList.contains('tools'))picker($('toolPicker').hidden)
+     else mode(false)
+   },true,revision?'camIcon':'handsIcon')
+   if($('actions').classList.contains('tools')){
+     select.id='toolTrigger'
+     select.setAttribute('aria-controls','toolGrid')
+     select.setAttribute('aria-expanded','false')
+     select.title='기구 선택'
+   }
    btn('controls','시야',()=>mode(true),false,'camIcon')
    btn('controls','−',()=>magnify(-.15)).className='minus'
    btn('controls','＋',()=>magnify(.15)).className='plus'
@@ -149,8 +175,11 @@ function show(){
    btn('controls','단서',showHint,false,'hintIcon').className='hint'
    if([10,13].includes(step)){
       angle=step===10?45:60
-      btn('controls','↶ 15°',()=>rotate(-15)).className='spin'
-      btn('controls','↷ 15°',()=>rotate(15)).className='spin'
+      for(const d of [-15,15]){
+        const spin=btn('controls',d<0?'↶ 15°':'↷ 15°',()=>rotate(d))
+        spin.className='spin'
+        spin.setAttribute('aria-label',(d<0?'반시계':'시계')+' 방향으로 15도 회전')
+      }
       rotate(0)
    }
  }
@@ -162,7 +191,11 @@ function show(){
      const b=btn('actions',s,()=>choose(i),i===0)
      b.setAttribute('aria-pressed',String(i===0))
      b.innerHTML='<img draggable="false" src="tools/t'+i+'.png" alt=""><span>'+s+'</span><kbd>'+(i+1)+'</kbd>'
+     const copy=btn('toolGrid',s,()=>choose(i),i===0)
+     copy.setAttribute('aria-pressed',String(i===0))
+     copy.innerHTML=b.firstElementChild.outerHTML+'<span>'+s+'</span>'
    })
+   btn('toolGrid','닫기',()=>picker(false),false,'exitIcon')
    controls()
    $('toolTip').textContent=mobile?'':([10,13].includes(step)?'Q / E 회전　·　R 정면　·　1~7 기구 선택':'1~7 기구 선택　·　R 정면　·　H 단서')
  }
@@ -207,6 +240,7 @@ function show(){
  }
 
  configurePractice()
+ if($('actions').classList.contains('tools'))$('widePrompt').textContent=$('prompt').textContent
  document.querySelector('aside').scrollTop=0
  if(window.scrollY)window.scrollTo({top:0,behavior:'instant'})
  resize()

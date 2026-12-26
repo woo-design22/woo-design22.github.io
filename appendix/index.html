@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-build" content="lap-2.1.0">
+<meta name="game-build" content="lap-2.2.0">
 <meta name="theme-color" content="#080f15">
 <meta name="description" content="두 가상 증례의 기록을 읽고 실시간 3D 복강경 시야에서 기구를 움직여 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
 <title>응급수술실 | 복강경 충수절제술</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="suite.webp">
 
-<link rel="stylesheet" href="screen.css?v=2.1.0">
+<link rel="stylesheet" href="screen.css?v=2.2.0">
 </head>
 <body class="intro">
 <svg id="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -46,7 +46,8 @@
   <div id="introHeading">
     <div id="heroCode"></div><h2 id="hero"></h2><div id="lede"></div>
     <div id="heroActions">
-      <button id="inspectButton" onclick="openAtlas()"><svg><use href="#camIcon"/></svg>3D 복강경 둘러보기<svg><use href="#chevron"/></svg></button>
+      <button id="beginCase" class="on" onclick="goToCase()">진료 시작<svg><use href="#chevron"/></svg></button>
+      <button id="inspectButton" onclick="openAtlas()"><svg><use href="#camIcon"/></svg><span>3D <span class="longLabel">복강경 </span>둘러보기</span><svg><use href="#chevron"/></svg></button>
       <button id="benchButton" onclick="openBench()"><svg><use href="#handsIcon"/></svg>조직 반응 실험</button>
     </div>
   </div>
@@ -57,7 +58,11 @@
   <div id="bar"></div>
   <div id="loading">시야를 준비하고 있습니다</div>
   <div id="msg" role="status" aria-live="polite"></div>
+  <div id="toolPicker" hidden onclick="if(event.target===this)picker(false)">
+    <div id="toolGrid" role="group" aria-label="기구 선택"></div>
+  </div>
  </div>
+ <div id="widePrompt"></div>
  <div id="jawBar" hidden>
    <span id="jawText" role="status"></span>
    <button id="releaseJaw" onclick="reopen()">다시 열기</button>
@@ -79,9 +84,9 @@
  <div id="task">
    <h1 id="title"></h1>
    <article id="chart"></article>
+   <section id="plan" hidden><div class="options"><button id="guided" onclick="setGuidance(false)">안내</button><button id="independent" onclick="setGuidance(true)">직접 판단</button></div><small id="planNote"></small></section>
    <p id="prompt"></p>
    <div id="actions"></div>
-   <section id="plan" hidden><div class="options"><button id="guided" onclick="setGuidance(false)">안내</button><button id="independent" onclick="setGuidance(true)">직접 판단</button></div><small id="planNote"></small></section>
    <div id="toolTip"></div>
  </div>
 </aside>
@@ -99,6 +104,7 @@
  <div class="heading"><b>복강경 충수절제술</b><button aria-label="닫기" onclick="closeDialog('info')"><svg><use href="#exitIcon"/></svg></button></div>
  <p>두 성인 가상 환자 중 한 명을 선택해 의무기록을 읽고 치료 방침을 정합니다. 수술 중에는 실제로 보이는 조직을 직접 짚으세요. 잘못 선택해도 다시 판단할 수 있습니다.</p>
  <dl>
+  <dt class="touchHelp">휴대폰</dt><dd class="touchHelp">시야 오른쪽 위의 확대 버튼으로 수술 화면을 넓힐 수 있습니다. 하단의 ‘기구’를 눌러 도구를 바꾸고, ‘시야’를 선택한 뒤 한 손가락으로 돌려 보세요. 두 손가락을 벌리면 확대되고 함께 움직이면 시야 중심이 옮겨집니다.</dd>
   <dt>시야 이동</dt><dd>오른쪽 버튼으로 드래그하면 회전합니다. Shift를 누른 채 드래그하면 중심이 옮겨집니다. 마우스 휠이나 두 손가락으로 확대하세요. 터치로 회전할 때는 ‘시야’를 먼저 누릅니다. 시야 오른쪽 위의 확대 아이콘이나 F로 넓게 볼 수 있습니다.</dd>
   <dt>기구 선택</dt><dd>기구 그림이나 숫자 1~7을 누릅니다. 왼쪽 버튼이나 터치로 잡고, 아래로 견인하거나 위로 회수합니다.</dd>
   <dt>봉합기</dt><dd>회전 버튼 또는 Q와 E로 각도를 바꿉니다. 위치를 맞춰 길게 누르면 조직을 문 채 멈춥니다. 화면을 드래그해 양끝을 확인한 뒤 ‘다시 열기’나 ‘봉합·절단’을 누르세요.</dd>
@@ -110,8 +116,29 @@
  <a href="evidence.html" target="_blank" rel="noopener">단계별 의학 근거와 한계 ↗</a>
  <div class="done"><button class="on" onclick="closeDialog('info')">돌아가기</button></div>
 </dialog>
-<script src="three.min.js?v=2.1.0"></script><script src="maps.js?v=2.1.0"></script><script src="optic.js?v=2.1.0"></script><script src="scene.js?v=2.1.0"></script>
-<script src="elastic.js?v=2.1.0"></script><script src="physiology.js?v=2.1.0"></script><script src="instruments.js?v=2.1.0"></script><script src="plane.js?v=2.1.0"></script><script src="kinematics.js?v=2.1.0"></script><script src="surgery-motion.js?v=2.1.0"></script><script src="theatre.js?v=2.1.0"></script>
-<script src="scope.js?v=2.1.0"></script><script src="tactile.js?v=2.1.0"></script><script src="practice.js?v=2.1.0"></script><script src="game.js?v=2.1.0"></script><script src="input.js?v=2.1.0"></script>
+<div id="startupNotice" hidden role="alert">
+ <div><h2 id="startupHeading">3D 화면을 열 수 없습니다</h2>
+ <p id="startupReason">브라우저에서 3D 그래픽 기능을 사용할 수 없습니다.</p>
+ <p>카카오톡에서 열었다면 메뉴에서 외부 브라우저를 선택하거나 아래 주소를 Safari 또는 Chrome에서 열어 주세요.</p>
+ <a href="https://woo-design22.github.io/appendix/">https://woo-design22.github.io/appendix/</a>
+ <button class="on" onclick="location.reload()">처음부터 다시 열기</button></div>
+</div>
+<script>
+function displayIssue(reason,temporary=false){
+ const notice=document.getElementById('startupNotice')
+ if(!notice.hidden&&notice.dataset.temporary!=='true')return
+ notice.dataset.temporary=String(temporary)
+ document.getElementById('startupHeading').textContent=temporary?'3D 화면을 복구하고 있습니다':'3D 화면을 열 수 없습니다'
+ document.getElementById('startupReason').textContent=reason
+ notice.hidden=false
+}
+window.addEventListener('error',e=>{
+ if(e.target?.tagName==='SCRIPT')displayIssue('게임을 모두 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 열어 주세요.')
+ else if(e.target===window&&!document.body.classList.contains('is-ready'))displayIssue('게임을 시작하지 못했습니다. 최신 버전의 브라우저에서 다시 열어 주세요.')
+},true)
+</script>
+<script src="three.min.js?v=2.2.0"></script><script src="maps.js?v=2.2.0"></script><script src="optic.js?v=2.2.0"></script><script src="scene.js?v=2.2.0"></script>
+<script src="elastic.js?v=2.2.0"></script><script src="physiology.js?v=2.2.0"></script><script src="instruments.js?v=2.2.0"></script><script src="plane.js?v=2.2.0"></script><script src="kinematics.js?v=2.2.0"></script><script src="surgery-motion.js?v=2.2.0"></script><script src="theatre.js?v=2.2.0"></script>
+<script src="scope.js?v=2.2.0"></script><script src="tactile.js?v=2.2.0"></script><script src="practice.js?v=2.2.0"></script><script src="game.js?v=2.2.0"></script><script src="input.js?v=2.2.0"></script>
 </body>
 </html>

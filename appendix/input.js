@@ -2,6 +2,7 @@
 const needed={4:0,5:0,6:0,8:3,9:1,9.5:6,10:2,12:4,13:2,14:5,15:0}
 let requestHover=null,spaceDown=false,pendingTap=null
 function mode(v){
+ picker(false)
  if(lockedJaw)return
  if(drag)cancel()
  requestHover=null;resetGrip();look=v
@@ -17,7 +18,11 @@ function choose(i){
  if(activity)activity.placements++
  logAction("instrument",{name:tools[i]})
  mode(false);tool=i
- ;[...$('actions').children].forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})
+ for(const row of ['actions','toolGrid']){
+   Array.from($(row).children).slice(0,tools.length).forEach((b,k)=>{
+     b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))
+   })
+ }
  say('');rotate(0)
 }
 function rotate(d){
@@ -88,6 +93,9 @@ function selectResult(a){
  }
  advance()
 }
+// A successful pick can replace the canvas under a finger with a button.
+// Pointer events already handled the gesture. Suppress the delayed touch click.
+canvas.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onwheel=e=>{
  if(freeMotion&&pivot&&!look&&!e.shiftKey){e.preventDefault();portMove(-clamp(e.deltaY,-144,144)*.00153);return}
@@ -251,11 +259,17 @@ canvas.onpointerup=e=>{
 }
 canvas.onpointercancel=cancel
 canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId||pendingTap?.id===e.pointerId)cancel()}
-window.addEventListener('blur',()=>{spaceDown=false;cancel()})
+function stopTouch(){
+ spaceDown=false;taps.clear();touchView=null;requestHover=null;cancel()
+}
+window.addEventListener('blur',stopTouch)
+window.addEventListener('orientationchange',stopTouch)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTouch()})
+$('controls').addEventListener('click',e=>{if(!e.target.closest('#toolTrigger'))picker(false)})
 window.addEventListener('keydown',e=>{
  if(!inside||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();spaceDown=true}
- if(e.key==='Escape'){if(wideView)focusView(false);else if(lockedJaw)reopen();else cancel();return}
+ if(e.key==='Escape'){if(!$('toolPicker').hidden)picker(false);else if(wideView)focusView(false);else if(lockedJaw)reopen();else cancel();return}
  const k=e.key.toLowerCase()
  if(portKey(k,e.repeat)){e.preventDefault();return}
  if(drag||e.repeat)return
@@ -316,6 +330,7 @@ function monitor(t){
  trace('capno',t*.00022,2,'#f5d473',anesthesia?(u)=>S(.098,.162,u)*(1.-S(.583,.636,u))*(.449+.137*u):null)
 }
 function frame(t){
+ if(graphicsPaused||document.hidden){requestAnimationFrame(frame);return}
  if(requestHover){hoverTool(requestHover);requestHover=null}
  if(messageUntil&&t>messageUntil){$('msg').textContent='';messageUntil=0}
  updateHold(t)

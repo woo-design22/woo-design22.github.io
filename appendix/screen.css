@@ -1,4 +1,4 @@
-@font-face{font-family:OR;src:url(PretendardVariable.woff2) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
+@font-face{font-family:OR;src:url(LapInterface.woff2) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
 :root{color-scheme:dark;--mint:#65e4c5;--dark:#070e13;--panel:#101c24;--line:#263740;--dim:#96abb7;--header:58px;--foot:33px;--pad:clamp(17px,1.63vw,31px);--mono:"Consolas",monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -356,3 +356,157 @@ body.wide-view{overflow:hidden}
 .judgment p{color:#c1d2da;line-height:1.55;margin:8px 0}
 .judgment a{color:#86c9da;font-size:13px;text-decoration:none}
 #toolTip{white-space:pre-line}
+
+/* The touch rack shares the same instrument selection and safety checks as the main panel. */
+:root{--safe-t:env(safe-area-inset-top,0px);--safe-r:env(safe-area-inset-right,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px)}
+#view,#controls,#jawBar,#portBar,#actions.tools{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#toolPicker{inset:0;z-index:12;background:#02090e66;display:flex;align-items:flex-end;justify-content:center;pointer-events:auto}
+#toolGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:min(100%,590px);padding:7px;max-height:100%;overflow:auto;background:#0b171ff7;border:1px solid #36505b;border-radius:12px 12px 0 0;box-shadow:0 -8px 42px #060b0f84;overscroll-behavior:contain}
+#toolGrid button{display:flex;flex-direction:column;gap:2px;min-height:46px;min-width:0;padding:3px 0 5px;line-height:1.22;font-size:clamp(12px,3.35vw,14px);white-space:nowrap}
+#toolGrid img{display:block;width:100%;height:clamp(25px,4dvh,42px);object-fit:contain;object-position:right center}
+#toolGrid .on{background:#124139;color:#89f3d7;border-color:var(--mint)}
+#toolGrid button:last-child{color:#bbccda;background:transparent;border-color:#415662;gap:6px}
+#widePrompt,.touchHelp{display:none}
+body.wide-view #field{position:fixed;top:0;height:100dvh;padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
+body.wide-view:not(.latched) #widePrompt:not(:empty){display:block;padding:7px 14px;background:#0b161c;color:#d6ebed;font-size:14px;line-height:1.4;text-align:center}
+.wide-view #toolTrigger:after{content:"";width:5px;height:5px;border-top:1.5px solid;border-left:1.5px solid;transform:translateY(1px) rotate(45deg)}
+#startupNotice{position:fixed;inset:0;z-index:100;background:#060f16ed;display:grid;place-items:center;overflow:auto;padding:calc(18px + var(--safe-t)) calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) calc(18px + var(--safe-l))}
+#startupNotice>div{background:#101e28;border:1px solid #344e5e;border-radius:14px;width:min(100%,450px);padding:clamp(15px,5vw,26px)}
+#startupNotice h2{font-size:21px;line-height:1.3;margin:0 0 12px}
+#startupNotice p{margin:9px 0;color:#d1e2ec;font-size:15px}
+#startupNotice a{font-size:14px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#startupNotice button{display:block;margin-top:20px;min-height:44px;width:100%;text-align:center}
+@media(pointer:coarse),(max-width:800px){
+ body{padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
+ #field{top:var(--safe-t);container-type:inline-size}
+ .touchHelp{display:block}
+ #toolTrigger:after{content:"";width:5px;height:5px;border-top:1.5px solid;border-left:1.5px solid;transform:translateY(1px) rotate(45deg)}
+ #toolTrigger[aria-expanded=true]:after{transform:translateY(-1px) rotate(225deg)}
+ #scopeData{top:8px;right:8px;gap:8px;min-height:36px;font-size:11px}
+ #caption{top:19px;left:11px;font-size:11px}
+ #wideToggle{background:#09151ecc;border-color:#d5eff544;width:38px;height:38px;margin:0}
+ #wideToggle svg{width:20px;height:20px}
+ #controls,.wide-view #controls{flex-wrap:nowrap;padding:5px 6px;gap:4px;min-height:48px;justify-content:center}
+ #controls button,#controls .spin,#controls .plus,#controls .minus{font-size:13px;gap:5px;min-height:40px;flex:1 1 0;min-width:0;padding:4px 0;max-width:102px;margin:0}
+ #controls button svg{display:none}
+ #controls .plus,#controls .minus{font-size:19px;font-weight:560;line-height:1}
+ #controls .hint,.wide-view #controls .hint{margin-left:0}
+ #controls .spin{flex-grow:1.2;font-size:13px}
+ #controls #toolTrigger{flex-grow:1.24}
+ #controls .redo,#controls:has(.redo) .redo{position:absolute;top:51px;right:8px;z-index:8;padding:5px 9px;min-height:35px;background:#091620d6;border-color:#d4eff555;font-size:12px}
+ #actions.tools>button:last-child,.lap #actions.tools>button:last-child{min-height:44px}
+ #jawBar button,#portBar button,.header-actions button,.heading button,#plan button{min-height:40px}
+ .heading button{min-width:40px}
+ #heroActions button{min-height:40px}
+ .intro:not(.wide-view) #msg{position:fixed;top:calc(12px + var(--safe-t));bottom:auto;z-index:22;width:max-content;max-width:min(92vw,480px)}
+ #expand{display:none}
+ dialog{max-height:calc(100dvh - 24px - var(--safe-t) - var(--safe-b));overflow-y:auto}
+}
+@media(pointer:coarse) and (min-width:801px) and (min-height:541px){
+ main{height:calc(100dvh - var(--header) - var(--foot) - var(--safe-t) - var(--safe-b))}
+ #field{top:0}
+}
+@media(max-width:800px) and (orientation:portrait){
+ .lap #field{height:clamp(287px,50dvh,566px)}
+ .intro #field{height:clamp(254px,38dvh,450px)}
+ .intro #caption{top:11px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ body{height:100dvh;overflow:hidden}
+ :root{--header:44px}
+ main{min-height:0;height:calc(100dvh - var(--header) - var(--safe-t) - var(--safe-b));grid-template-columns:minmax(0,1fr) clamp(252px,35vw,344px)}
+ #field,.intro #field{top:0}
+ aside{min-height:0;overscroll-behavior-y:contain;scroll-padding-block:8px}
+ #introHeading{left:14px;right:10px;bottom:11px}
+ .intro #caption{left:12px;top:10px;font-size:10px;padding:4px 8px}
+ h2{font-size:25px;margin:5px 0}
+ #lede{font-size:14px;line-height:1.35}
+ #heroActions:not([hidden]){margin-top:10px;gap:5px}
+ #heroActions button{font-size:13px;padding:6px 8px;gap:5px}
+ #heroActions button svg{width:17px;height:17px}
+ #heroActions button svg:last-child{display:none}
+ .header-actions button{min-height:36px}
+ #controls,.wide-view #controls{min-height:42px;padding:3px 5px}
+ #controls button,#controls .spin,#controls .plus,#controls .minus{min-height:36px}
+ #monitor{padding:0 10px;height:41px;gap:6px}
+ .track em,.pressure span{display:none}
+ .lap #actions.tools>button{min-height:44px}
+ #jawBar:not([hidden]){padding:4px}
+ #jawBar button,#portBar button{min-height:36px}
+ .intro:not(.wide-view) #msg{top:auto;bottom:calc(9px + var(--safe-b));position:absolute;max-width:94%;font-size:13px}
+ body.wide-view:not(.latched) #widePrompt:not(:empty){padding:4px 10px;font-size:13px}
+}
+@media(orientation:landscape) and (max-height:314px){
+ #heroCode,.intro #caption{display:none}
+ #heroActions:not([hidden]){margin-top:7px}
+ #heroActions button{min-height:36px}
+ #introHeading{bottom:7px}
+ #monitor{height:35px}
+ .track small{line-height:1}
+ .track strong{font-size:16px}
+ .lap:not(.wide-view) #tag{font-size:11px;padding:3px 6px;bottom:4px}
+}
+@container (max-width:365px){
+ #controls{gap:3px;padding-inline:4px}
+ #controls button,#controls .spin{font-size:12px}
+ #controls .spin{letter-spacing:-.04em}
+ #controls #toolTrigger{gap:3px}
+ #monitor{padding-inline:9px;gap:5px}
+ .track em{display:none}
+ #heroActions button{gap:3px;min-width:0;font-size:12px;padding-inline:6px}
+ #heroActions button svg:last-child{display:none}
+ #jawBar button{padding-inline:8px;font-size:13px}
+ #tag{font-size:11px}
+ #scopeData,#caption{font-size:10px}
+ #heroActions:not([hidden]){gap:4px}
+}
+@container (max-width:306px){
+ #monitor{padding-inline:5px;gap:4px}
+ .track strong{font-size:16px}
+ #controls .spin{font-size:11px}
+ #toolGrid{gap:3px;padding:4px}
+ #toolGrid button{font-size:11px}
+ #scopeLabel{display:none}
+ #heroActions button svg{display:none}
+ #jawText:before{display:none}
+}
+@container (min-width:601px){
+ #toolGrid{grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,940px)}
+}
+
+@media(pointer:coarse),(max-width:800px){
+ body.wide-view #controls .redo{top:calc(51px + var(--safe-t));right:calc(8px + var(--safe-r))}
+}
+
+#beginCase{display:none}
+#plan:not([hidden]){padding:12px 0 3px;margin-top:0;border:0}
+@media(pointer:coarse),(max-width:800px){
+ #heroCode{font-family:OR,sans-serif;font-size:12px;letter-spacing:0;text-shadow:0 1px 4px #001d27}
+ #heroActions:not([hidden]){gap:6px}
+ #heroActions #beginCase{display:inline-flex;gap:3px;font-size:14px;padding:8px 11px;white-space:nowrap}
+ #beginCase svg{width:15px;height:15px;transform:rotate(90deg)}
+ #heroActions #inspectButton svg:last-child,#heroActions .longLabel{display:none}
+ #heroActions #benchButton,#heroActions #inspectButton{font-size:13px;white-space:nowrap;padding:7px 10px;gap:5px}
+ #plan small{margin-top:6px;font-size:13px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #beginCase svg{transform:none}
+}
+@container (max-width:385px){
+ #heroActions:not([hidden]){display:grid;grid-template-columns:.91fr 1.02fr 1.13fr;gap:5px}
+ #heroActions button svg,#heroActions #inspectButton svg:first-child{display:none}
+ #heroActions #beginCase,#heroActions #benchButton,#heroActions #inspectButton{font-size:clamp(12px,3.85cqw,14px);min-width:0;padding-inline:2px}
+}
+@container (max-width:278px){
+ #heroActions #beginCase,#heroActions #benchButton,#heroActions #inspectButton{font-size:11px}
+}
+
+
+@media (orientation:landscape) and (max-height:540px){
+ #monitor .temp{display:flex}
+ #monitor .track{width:auto;flex:none}
+}
+@media(pointer:coarse),(max-width:800px){
+ .intro #glass{background:linear-gradient(180deg,#03101817 10%,#03101875 63%,#020c14ba)}
+ #heroCode{color:#a6fae6}
+}

@@ -23,12 +23,23 @@ const renderer=new T.WebGLRenderer({...options,canvas,context:gl})
 renderer.autoClear=true
 renderer.info.autoReset=false
 const mobile=matchMedia('(pointer:coarse)').matches
+// A CPU WebGL implementation pays for every shaded pixel. Keep DOM controls,
+// hit testing, deformations and anatomical geometry at their full resolution.
+// Only classify the local backend. Do not retain or export the renderer string.
+const cpuRaster=(()=>{
+ try{
+  const ext=gl.getExtension('WEBGL_debug_renderer_info')
+  return /swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|microsoft basic render driver/i.test(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER))
+ }catch{return false}
+})()
+const maxQuality=cpuRaster?.74:1
+const pixelBudget=cpuRaster?119000:mobile?1140000:2580000
 const prepared=[]
 function loadImage(src){
  const tex=new T.Texture()
  const img=new Image()
  tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping
- tex.anisotropy=min(4,renderer.capabilities.getMaxAnisotropy())
+ tex.anisotropy=cpuRaster?1:min(4,renderer.capabilities.getMaxAnisotropy())
  prepared.push(new Promise((ok,fail)=>{
    img.onload=()=>{tex.image=img;tex.needsUpdate=true;ok(tex)}
    img.onerror=()=>fail(Error('Material did not decode'))
@@ -64,7 +75,7 @@ function depthTarget(w,h){
  r.depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType)
  return r
 }
-const frameBuffer=depthTarget(16,16), shadowSize=mobile?768:1280,shadeBuffer=depthTarget(shadowSize,shadowSize)
+const frameBuffer=depthTarget(16,16), shadowSize=cpuRaster?320:mobile?768:1280,shadeBuffer=depthTarget(shadowSize,shadowSize)
 const lightCam=new T.PerspectiveCamera(72,1,.65,50), depthMat=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
 const uni=value=>({value})
 let surfaceCopy
@@ -778,14 +789,14 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
     gl_FragColor=vec4(max(vec3(.012,.009,.013),c),1.);
  }`})
 mesh(outputScene,new T.PlaneGeometry(2,2),outputMaterial)
-let inside=false,yaw=0,pitch=0,zoom=1,quality=1
+let inside=false,yaw=0,pitch=0,zoom=1,quality=maxQuality
 let viewportW=1,viewportH=1,lightingReady=false
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(w<2||h<2)return
  viewportW=w;viewportH=h;cam.aspect=w/h
  cam.updateProjectionMatrix()
- const scale=min(mobile?2.1:1.55,devicePixelRatio*1.12,sqrt((mobile?1140000:2580000)/(w*h)))*quality
+ const scale=min(mobile?2.1:1.55,devicePixelRatio*1.12,sqrt(pixelBudget/(w*h)))*quality
  const W=max(2,Math.round(w*scale)),H=max(2,Math.round(h*scale))
  if(canvas.width!==W||canvas.height!==H){
    renderer.setSize(W,H,false)

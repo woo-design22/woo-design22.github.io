@@ -43,7 +43,7 @@ function beginRecord(){
 }
 function exportRecord(){
  const result={
-   format:'lap-case/2',build:'2.5.1',scenario:variant+1,mode:independent?'직접 판단':'안내',
+   format:'lap-case/2',build:'2.5.2',scenario:variant+1,mode:independent?'직접 판단':'안내',
    disclaimer:'가상의 게임 기록입니다. 거리는 모형 좌표이고 시간은 게임 경과 초입니다. 진료와 숙련도 평가에 쓸 수 없습니다.',
    seconds:+(elapsed*.001).toFixed(1),hints:hintCount,retries:errors,stages:reviews,events:sessionData
  }

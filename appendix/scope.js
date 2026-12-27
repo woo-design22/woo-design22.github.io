@@ -80,22 +80,35 @@ function focusView(on=!wideView){
   if(on)requestAnimationFrame(()=>{if(wideView)resize()})
 }
 const frameTimes=[]
-let nextGrade=0
+let nextGrade=0,missedFrames=0
+function resetFrameWindow(){
+ missedFrames=0;frameTimes.length=0
+}
+document.addEventListener('visibilitychange',resetFrameWindow)
+canvas.addEventListener('webglcontextlost',resetFrameWindow)
 function balance(t){
- if(!inside||document.hidden||!lightingReady||t<nextGrade||lastFrameT===0)return
+ if(!inside||document.hidden||!lightingReady||lastFrameT===0){resetFrameWindow();return}
+ if(t<nextGrade)return
  const elapsed=t-lastFrameT
- if(elapsed<=0||elapsed>168)return
- frameTimes.push(elapsed)
- if(frameTimes.length<53)return
- const ms=frameTimes.sort((a,b)=>a-b)[26]
- frameTimes.length=0
+ if(elapsed<=0)return
+ // A single long frame may be a tab change or a shader compilation.
+ // Several in a row must count, even if all exceed the old 168 ms cutoff.
+ missedFrames=elapsed>85?missedFrames+1:0
+ frameTimes.push(min(500,elapsed))
+ const urgent=missedFrames>=4
+ if(!urgent&&frameTimes.length<53)return
+ const ms=urgent?elapsed:frameTimes.sort((a,b)=>a-b)[26]
+ resetFrameWindow()
  let q=quality
- if(ms>41&&q>.59)q=max(.58,q*.8)
+ const floorQ=cpuRaster?.64:.47
+ if(urgent)q=max(floorQ,q*.72)
+ else if(ms>41&&q>.59)q=max(.58,q*.8)
  else if(ms>31&&q>.74)q=max(.73,q*.87)
- else if(ms<18.8&&q<.99)q=min(1,q+.089)
+ else if(ms<18.8&&q<maxQuality-.001)q=min(maxQuality,q+.089)
+ q=clamp(q,floorQ,maxQuality)
  if(abs(quality-q)>.001){
    quality=q
    resize()
-   nextGrade=t+4400
+   nextGrade=t+(urgent?720:4400)
  }
 }

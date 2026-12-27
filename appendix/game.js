@@ -44,6 +44,7 @@ async function largeView(){
 }
 function homeCamera(){zeroScope();yaw=0;pitch=0;zoom=1;hideAim()}
 function start(v){
+ stopTouch();stopDeviceCheck();resetCoach()
  reopen(true);beginRecord()
  if(drag)cancel()
  freeMotion=false;lens.uDebug.value=0;settle();resetExposure()
@@ -53,7 +54,15 @@ function start(v){
  inspected=new Set()
  access=false;opening=0;removed=cut=divided=bleed=look=false
  fluid=!!v
- homeCamera();resetMovement();anatomy();show()
+ homeCamera();resetMovement();anatomy()
+ if(quickSurgery){
+   independent=false;step=3.5
+   yaw=-.159;pitch=-.109;zoom=1.07
+   logAction('surgery-only')
+ }
+ coachEnabled=!independent
+ $('selectedMode').textContent=modeTitle()
+ show()
 }
 function goToCase(){
  if(step!==0||revision)return
@@ -106,6 +115,12 @@ function setHeading(){
  let i=step<2?0:step<3.5?1:step<9?2:step<16?3:step<20?4:5
  $('phase').textContent=revision?'자유 관찰':'0'+(i+1)+'　'+phases[i]
  $('segments').innerHTML=revision?'':phases.map((s,j)=>'<span class="'+(i===j?'currentSegment':i>j?'doneSegment':'')+'"></span>').join('')
+ if(quickSurgery&&!revision){
+   const order=variant?[3.5,4,5,6,8,9,9.5,10,12,13,14,15]:[3.5,4,5,6,9,9.5,10,13,14,15]
+   const at=order.indexOf(step)
+   $('phase').textContent=at<0?'수술 조작 완료':'바로 수술하기　'+(at+1)+' / '+order.length
+   $('segments').innerHTML=order.map((s,j)=>'<span class="'+(at<0||j<at?'doneSegment':j===at?'currentSegment':'')+'"></span>').join('')
+ }
  displayTask()
  $('scopeLabel').textContent=''
  $('heroCode').textContent=['GENERAL SURGERY   /   01','GENERAL SURGERY   /   02','PRE-OP   /   SIGN IN'][step]||
@@ -114,6 +129,11 @@ function setHeading(){
  (step===22?'증례 검토':step===20?'회복실 인계':variant?'수술 후 4일째':'퇴원 전 확인')
  $('lede').textContent=step===0?'맹장에 붙은 충수를 제거합니다.':step===1?'환자와 치료 방법을 상의합니다.':step===2?'환자 정보와 마취 위험을 확인합니다.':step===22?'증례 진행 시간 '+timeString(elapsed)+'　·　재시도 '+errors+'회':step===20?'수술 중 소견을 바탕으로 다음 치료를 결정합니다.':variant?'열이 다시 오르고 복통이 심해졌습니다.':'회복 상태와 퇴원 후 계획을 검토합니다.'
  if(step===0)$('heroCode').textContent='가상 증례 0'+(variant+1)+'　·　의료 교육용 아님'
+ if(quickSurgery&&step===22&&!revision){
+   $('heroCode').textContent='바로 수술하기　·　증례 0'+(variant+1)
+   $('hero').textContent='수술 조작 완료'
+   $('lede').textContent='걸린 시간 '+timeString(elapsed)+'　·　다시 시도한 횟수 '+errors+'회'
+ }
  $('heroActions').hidden=step!==0
 }
 function picker(on){
@@ -124,6 +144,7 @@ function picker(on){
  if(b)b.setAttribute('aria-expanded',String(on))
 }
 function show(){
+ resetCoach()
  picker(false)
  if(!freeMotion)pivot=null
  portBar()
@@ -163,6 +184,7 @@ function show(){
        logAction('decision',{title,label:s,accepted:!m})
        if(m){b.classList.add('past');wrong(m)}else advance()
      })
+     if(!m)answerTarget=b
      b.insertAdjacentHTML('afterbegin','<span class="letter">'+String.fromCharCode(65+j)+'</span>')
    })
  }
@@ -182,7 +204,8 @@ function show(){
    btn('controls','＋',()=>magnify(.15)).className='plus'
    btn('controls','정면',homeCamera)
    if(revision)return
-   btn('controls','단서',showHint,false,'hintIcon').className='hint'
+   const help=btn('controls','힌트',showHint,false,'hintIcon')
+   help.className='hint';help.title='힌트 보기 · 목표가 보이도록 시야 맞추기 (H)'
    if([10,13].includes(step)){
       angle=step===10?45:60
       for(const d of [-15,15]){
@@ -207,7 +230,7 @@ function show(){
    })
    btn('toolGrid','닫기',()=>picker(false),false,'exitIcon')
    controls()
-   $('toolTip').textContent=mobile?'':([10,13].includes(step)?'Q / E 회전　·　R 정면　·　1~7 기구 선택':'1~7 기구 선택　·　R 정면　·　H 단서')
+   $('toolTip').textContent=mobile?'':([10,13].includes(step)?'Q / E 회전　·　R 정면　·　1~7 기구 선택':'1~7 기구 선택　·　R 정면　·　H 힌트')
  }
 
 
@@ -245,13 +268,22 @@ function show(){
    btn('actions','조직 반응 실험',openBench,false,'handsIcon')
  }
  break}
- card('증례 검토',who+'\n'+(v?'천공성 충수염 · 수술 후 4일째 발열 재발\n농양이 의심돼 추가 검사를 의뢰했습니다. 이 증례는 검사 결과가 나오기 전에 끝납니다.':'비복잡성 충수염 · 안정적으로 회복 중\n퇴원 후 주의할 증상과 병리 결과를 확인할 일정을 안내했습니다.')+'\n\n소요 시간　'+Math.floor(elapsed/1000)+'초　/　재시도 '+errors+'회',notes.length?'다시 살펴볼 판단':'판단과 기구 조작을 마쳤습니다. 이 기록은 수술 역량을 평가하지 않습니다.')
+ if(quickSurgery){
+   card('수술을 마쳤습니다',who+'\n'+(v?'국소 천공과 오염이 있었고 간막에서 출혈이 생겼습니다. 출혈 부위를 확인해 지혈했습니다.':'뚜렷한 천공은 없었습니다.')+' 충수를 꺼낸 뒤 두 절단면을 확인했습니다.\n\n진단과 수술 전 확인, 수술 마무리와 회복 단계의 문답은 건너뛰었습니다.',notes.length?'다시 시도한 동작':'이번에는 환자 기록부터 살펴볼까요?')
+ }else card('증례 검토',who+'\n'+(v?'천공성 충수염 · 수술 후 4일째 발열 재발\n농양이 의심돼 추가 검사를 의뢰했습니다. 이 증례는 검사 결과가 나오기 전에 끝납니다.':'비복잡성 충수염 · 안정적으로 회복 중\n퇴원 후 주의할 증상과 병리 결과를 확인할 일정을 안내했습니다.')+'\n\n소요 시간　'+Math.floor(elapsed/1000)+'초　/　재시도 '+errors+'회',notes.length?'다시 살펴볼 판단':'판단과 기구 조작을 마쳤습니다. 이 기록은 수술 역량을 평가하지 않습니다.')
  if(notes.length){let a=document.createElement('article');a.textContent=notes.join('\n');$('actions').append(a)}
- btn('actions','3D 해부 구조 복습',openAtlas);btn('actions','다른 증례 시작',()=>start(1-v),true);btn('actions','같은 증례 다시 하기',()=>start(v));break
+ if(quickSurgery)btn('actions','판단하고 수술하기',()=>enterGame(false,v),true)
+ btn('actions','다른 증례 시작',()=>start(1-v),!quickSurgery)
+ btn('actions','같은 증례 다시 하기',()=>start(v))
+ btn('actions','처음 화면으로',returnHome)
+ btn('actions','3D 해부 구조 복습',openAtlas);break
  }
 
  configurePractice()
  refreshExposure()
+ if(quickSurgery&&!revision&&step===9&&!variant)$('chart').textContent='충수가 붓고 붉어져 있습니다. 뚜렷한 천공은 보이지 않습니다. 붉은 충수 벽을 피해 노란 충수간막을 잡으세요.'
+ if(quickSurgery&&!revision&&step===8)$('chart').textContent='충수 끝에 작은 구멍이 보입니다. 그 아래에 탁한 액체가 고여 있습니다.'
+ prepareCoach()
  if($('actions').classList.contains('tools'))$('widePrompt').textContent=$('prompt').textContent
  document.querySelector('aside').scrollTop=0
  if(window.scrollY)window.scrollTo({top:0,behavior:'instant'})
@@ -261,9 +293,14 @@ function show(){
 function advance(){
  recordStage();settle()
  step=step===3?3.5:step===3.5?4:step===9?(access?10:9.5):step===9.5?10:step+1
+ if(quickSurgery){
+   if(step===7)step=8
+   if(step===11)step=12
+   if(step===16)step=22
+ }
  if(step===8&&!variant)step++
- if(step===11&&!variant)step=13
- if([7,9,9.5,10,11,12,13,14,15,16].includes(step)&&assist)homeCamera()
+ if((step===11||step===12)&&!variant)step=13
+ if((assist||coachEnabled||quickSurgery)&&!revision&&step>=4&&step<=16)homeCamera()
  if(step===3.5||step===4){homeCamera();yaw=-.159;pitch=-.109;zoom=1.07}
  if(step===7&&independent){homeCamera();pitch=-.073;zoom=1.28;focusOffset.set(1.26,-.14,0)}
  if((step===8||step===9&&!variant)&&independent){homeCamera();pitch=-.109;zoom=1.07}
@@ -323,18 +360,6 @@ function recommendedSpot(n){
  if(n===10&&primarySheet)return pickPoint(primarySheet,.559,.583)
  return attachmentAt(n)
 }
-function showHint(){
- if(scopeHaze()){say('화면 오른쪽 위의 ‘렌즈 닦기’를 눌러 먼저 시야를 확보하세요.',true);return}
- if(step===7&&independent&&!drag&&inside&&!revision){surveyGuide();return}
- if(drag||lockedJaw||!inside||revision||!tipMessage)return
- hintCount++;logAction("hint")
- assist=true;marker=recommendedSpot(step);$('marker').hidden=false
- if(step===10||step===13)choose(2)
- else if(tool!==needed[step])choose(needed[step])
- if(zoom>1.36||abs(yaw)>.33||abs(pitch)>.33||focusOffset.lengthSq()>.21){homeCamera()}
- if([6,9,9.5,10,12,13,15].includes(step))centerOnTarget()
- say(tipMessage,true,5200)
-}
 function updateLabels(t=performance.now()){
  $('zoomLabel').textContent=inside?zoom.toFixed(2)+'×':''
  if(!inside)return
@@ -352,6 +377,7 @@ function updateLabels(t=performance.now()){
     let x=pt.x-rect.x,y=pt.y-rect.y
     el.hidden=x<0||y<0||x>rect.width||y>rect.height||sq(x/rect.width*2-1)+sq(y/rect.height*2-1)>1.319
     if(el.hidden)continue
+    if(id==='marker')drawDragRoute(rect,x,y)
     if(id==='pin'){
        const pad=el.offsetWidth*.5+5
        const center=clamp(x,pad,rect.width-pad)

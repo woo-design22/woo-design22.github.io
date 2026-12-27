@@ -29,6 +29,10 @@ function displayTask(){
  cap.setAttribute('aria-label','복강경 충수절제술. 지금 할 일은 '+action.textContent+'입니다.')
 }
 function currentBrief(){
+ if(!$('coachBar').hidden&&$('coachText').textContent){
+   const more=marker&&tipMessage&&!drag&&!scopeHaze()?' '+tipMessage:''
+   return $('coachText').textContent+more
+ }
  if(lockedJaw)return '봉합기 양끝과 그 사이를 살펴보세요. 위치가 맞지 않으면 ‘다시 열기’를 누르세요.'
  if(step===0)return '증상과 검사 결과를 읽고 아래에서 진단 하나를 고르세요. 처음이라면 ‘안내’를 선택하세요.'
  if(revision||freeMotion)return $('prompt').textContent||'살펴볼 곳을 화면에서 직접 짚어 보세요.'
@@ -38,7 +42,7 @@ function currentBrief(){
 function scopeHaze(){return scopeAccess.haze!==0}
 function scopePrompt(){
  if(scopeHaze())return independent?'복강경을 돌려도 흐린 곳은 그대로입니다. 무엇이 시야를 가리는지 살펴보세요.':'오른쪽 위 ‘렌즈 닦기’를 누른 뒤 시야가 맑아지면 수술 부위를 살펴보세요.'
- return independent?'복강경을 돌려 무엇이 장을 가리는지 확인하고 시야를 확보하세요.':'‘무손상 집게’를 고르세요. 장을 덮은 노란 막의 아래쪽을 잡고 위로 천천히 당기세요. ‘시야 확보’가 뜨면 놓으세요.'
+ return independent?'복강경을 돌려 무엇이 장을 가리는지 확인하고 시야를 확보하세요.':'‘무손상 집게’를 고르세요. 장을 덮은 노란 막의 아래쪽을 잡고 위로 천천히 당기세요. 장을 볼 수 있게 되면 안내에 따라 손을 떼세요.'
 }
 function resetExposure(){
  const x=scopeAccess
@@ -294,15 +298,16 @@ function apronContact(a){
 }
 function beginApron(e,a){
  const x=scopeAccess
- x.hand=a.uv.x;x.depth=a.uv.y;x.drape.gripAt(x.hand,x.depth);x.sweep=0;x.offset=0;x.nextCheck=0
+ x.hand=a.uv.x;x.depth=a.uv.y;x.drape.gripAt(x.hand,x.depth);x.sweep=0;x.offset=0;x.nextCheck=0;x.visibleUnder=false
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,
    q:a.q,tip:a.q.clone(),p:0,apron:true}
  $('aim').style.display='none';stow();pointTool(1,a.q,0,1)
  $('tag').textContent='큰그물을 잡았습니다'
  logAction('apron-grasp',{u:x.hand,v:x.depth})
 }
+function apronSpan(r){return clamp(.306*r.height*zoom,min(52,.31*r.height),215)}
 function adjustApron(dx,dy,r){
- const x=scopeAccess,span=max(52,min(.306*r.height*zoom,215))
+ const x=scopeAccess,span=apronSpan(r)
  const side=dx/max(r.width,1)
  if(dy>span*.42||abs(side)>.332){
    cancel();say('집게를 놓았습니다. 덮인 부위를 살피고 다시 잡으세요.');return
@@ -311,7 +316,7 @@ function adjustApron(dx,dy,r){
  x.offset=clamp(side*3.46,-.64,.64)*x.sweep
  drag.p=x.sweep
  progress(x.sweep)
- $('tag').textContent=x.sweep>.97?'시야 확인 중':independent?'큰그물 이동 중':'큰그물을 위로 끌어 올리세요'
+ $('tag').textContent=x.sweep>.97?'시야 확인 중':independent?'큰그물 이동 중':'큰그물을 위로 끌어올리세요'
 }
 function canSeeUnderFold(){
  const x=scopeAccess
@@ -370,7 +375,7 @@ function updateApron(t,dt){
    pointTool(1,drag.tip,0,1)
    if(x.travel>.81&&x.sweep>=.94&&(!x.nextCheck||t>=x.nextCheck)){
      x.nextCheck=t+.068
-     const clear=canSeeUnderFold()
+     const clear=x.visibleUnder=canSeeUnderFold()
      $('tag').textContent=clear?'시야 확보　·　손을 놓으세요':'시야를 확인하는 중입니다'
    }
  }

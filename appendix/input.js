@@ -45,7 +45,7 @@ function inform(reason,a){
     vessel:'집게 끝에 혈관이 걸립니다. 혈관을 따라가며 집게 위치를 다시 잡으세요.',
     angle:'봉합선이 비스듬합니다. 회전 버튼으로 맞추세요.',
     offcenter:step===10?'혈관 다발이 봉합기 중앙에 오도록 맞추세요.':'충수와 맹장이 만나는 경계를 다시 확인하세요.',
-    tissue:(names[a?.n]||'다른 조직')+' 부위입니다. 경계를 다시 살피거나 단서를 확인하세요.'
+    tissue:(names[a?.n]||'다른 조직')+' 부위입니다. 경계를 다시 살피거나 ‘힌트’를 눌러 보세요.'
  }
  if(feedback[reason])wrong(feedback[reason])
  else if(names[reason])wrong('봉합기 안에 '+names[reason]+' 조직도 들어옵니다. 기구 위치를 바꾸세요.')
@@ -128,7 +128,7 @@ canvas.onpointerdown=e=>{
  engageSurface(e)
 }
 function engageSurface(e){
- const a=contact(e)
+ const a=contact(assistedPoint(e))
  if(freeMotion){startBench(e,a);return}
  if(revision){if(a)describe(a);return}
  if(independent&&step===7){surveyPick(a);return}
@@ -183,7 +183,7 @@ function moveAction(e){
    drawSpecimen(drag.p)
    approach(5,drag.q,0,drag.p)
    progress(drag.p);aimAt(e,true)
-   $('tag').textContent=drag.p>=1?'회수 위치　·　손을 놓으세요':'회수백　·　위로 끌어 올리세요'
+   $('tag').textContent=drag.p>=1?'회수 위치　·　손을 놓으세요':'회수백　·　위로 끌어올리세요'
    return
  }
  let distance=Math.hypot(dx,dy)
@@ -279,7 +279,11 @@ window.addEventListener('orientationchange',stopTouch)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTouch()})
 $('controls').addEventListener('click',e=>{if(!e.target.closest('#toolTrigger'))picker(false)})
 window.addEventListener('keydown',e=>{
- if(!inside||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
+ if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||document.body.classList.contains('launching'))return
+ if(!inside){
+   if(!e.repeat&&e.key.toLowerCase()==='h'&&answerTarget)answerHint()
+   return
+ }
  if(e.code==='Space'&&e.target===document.body){e.preventDefault();spaceDown=true}
  if(e.key==='Escape'){if(!$('toolPicker').hidden)picker(false);else if(wideView)focusView(false);else if(lockedJaw)reopen();else cancel();return}
  const k=e.key.toLowerCase()
@@ -356,7 +360,7 @@ function refreshDeviceHelp(){
  $('beginCheck').disabled=!lightingReady
  $('checkResult').textContent=lastTrial||(
    safe?'3D 둘러보기에서 8초 동안 화면 속도와 터치를 확인합니다. 기록은 이 창에서만 볼 수 있습니다.':
-   '기기 점검은 첫 화면이나 ‘3D 둘러보기’에서 시작할 수 있습니다.')
+   '기기 점검은 환자 기록 화면이나 ‘3D 둘러보기’에서 시작할 수 있습니다.')
 }
 function stopDeviceCheck(){
  localTrial=null
@@ -405,7 +409,7 @@ function deviceTick(t){
 }
 
 function frame(t){
- if(graphicsPaused||document.hidden){requestAnimationFrame(frame);return}
+ if(graphicsPaused||document.hidden||document.body.classList.contains('launching')){requestAnimationFrame(frame);return}
  if(requestHover){hoverTool(requestHover);requestHover=null}
  if(messageUntil&&t>messageUntil){$('msg').textContent='';messageUntil=0}
  updateHold(t)
@@ -414,10 +418,20 @@ function frame(t){
  monitor(t)
  balance(t)
  render(t)
+ updateCoach()
  updateLabels(t)
  benchTick(t)
  if(localTrial)deviceTick(t)
  requestAnimationFrame(frame)
 }
-start(0);requestAnimationFrame(frame)
-if(new URLSearchParams(location.search).get('check')==='1')Promise.all(prepared).then(()=>{if(step===0&&!revision)startDeviceCheck()})
+gameReady=true
+requestAnimationFrame(frame)
+if(queuedRoute!==null){
+ const detail=$(queuedRoute?'quickDetails':'decisionDetails')
+ detail.textContent=detail.dataset.label;detail.removeAttribute('role')
+ $('quickMode').disabled=$('decisionMode').disabled=false
+ enterGame(queuedRoute);queuedRoute=null
+}else if(new URLSearchParams(location.search).get('check')==='1'){
+ enterGame(false)
+ Promise.all(prepared).then(()=>{if(step===0&&!revision&&!document.body.classList.contains('launching'))startDeviceCheck()})
+}

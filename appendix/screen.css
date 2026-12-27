@@ -1,4 +1,4 @@
-@font-face{font-family:OR;src:url(LapInterface.woff2?v=2.5.0) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
+@font-face{font-family:OR;src:url(LapInterface.woff2?v=2.6.0) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
 :root{color-scheme:dark;--mint:#65e4c5;--dark:#070e13;--panel:#101c24;--line:#263740;--dim:#96abb7;--header:58px;--foot:33px;--pad:clamp(17px,1.63vw,31px);--mono:"Consolas",monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -578,3 +578,211 @@ body.wide-view:not(.latched) #widePrompt:not(:empty){display:block;padding:7px 1
 #localMeter #endCheck{pointer-events:auto;background:#132a33;min-width:38px;min-height:38px;width:38px;flex-shrink:0;padding:0}
 #endCheck svg{height:14px;width:14px}
 @media(max-width:440px){.deviceBox #beginCheck{margin-left:0}#view #localMeter{left:7px;bottom:7px;max-width:calc(100% - 14px);gap:5px;padding:5px 6px 5px 10px}#localMeter b,#localMeter span{font-size:12px}}
+
+/* The mode selection has exactly two actions. Keep the scene out of the tab order until then. */
+body.launching{height:100dvh;overflow:hidden;padding:0}
+.launching>header,.launching>main,.launching>footer,body:not(.launching)>#launch{display:none}
+#launch{height:100%;overflow-y:auto;overscroll-behavior:contain;background:#07151d}
+.launchScene{
+ --margin:clamp(40px,6.5vw,142px);
+ position:relative;display:flex;align-items:center;justify-content:flex-end;min-height:100%;
+ padding:calc(95px + var(--safe-t)) calc(var(--margin) + var(--safe-r)) calc(64px + var(--safe-b)) calc(var(--margin) + var(--safe-l));
+ background:linear-gradient(90deg,rgba(6,17,23,.1),rgba(5,16,24,.11) 32%,rgba(5,18,26,.84) 66%,#06151efc 100%),
+ linear-gradient(0deg,#04111cee,transparent 40%,#0b1d2410 72%,#07151db0),
+ url(suite.webp) 35% 44%/cover no-repeat;
+}
+#launch .brand{position:absolute;left:calc(var(--margin) + var(--safe-l));top:calc(clamp(25px,5.4dvh,75px) + var(--safe-t));gap:10px;text-shadow:0 2px 7px #031017}
+#launch .brand b{font-size:23px;letter-spacing:-.045em;font-weight:725}
+#launch .brand svg{width:35px;height:35px}
+.launchMain{width:clamp(398px,34vw,590px);max-width:100%;text-shadow:0 2px 14px #0210187d}
+.launchType{display:flex;align-items:center;gap:14px;margin:0;color:#94f8da;font-size:clamp(17px,1.38vw,23px);letter-spacing:-.022em;font-weight:640}
+.launchType::before{content:"";width:25px;height:2px;background:currentColor}
+#launchTitle{margin:.12em 0 .66em;font-size:clamp(60px,5.23vw,105px);letter-spacing:-.058em;font-weight:755;line-height:1.19}
+.launchModes{display:grid;gap:14px}
+#launch .launchModes button{
+ display:grid;grid-template-columns:auto 1fr auto;gap:clamp(16px,1.28vw,26px);min-height:clamp(96px,11.5dvh,142px);padding:18px clamp(19px,1.7vw,30px);
+ border-radius:17px;box-shadow:0 8px 36px #0002;transition:background .15s,border .15s,transform .15s;
+}
+#launch .launchModes b,#launch .launchModes small{display:block;letter-spacing:-.033em}
+#launch .launchModes b{font-size:clamp(23px,1.82vw,34px);font-weight:730;line-height:1.3}
+#launch .launchModes small{font-size:clamp(14px,1.07vw,19px);font-weight:500;line-height:1.4;margin-top:5px}
+#launch .launchModes svg{width:23px;height:23px;stroke-width:1.85}
+#launch .launchModes svg:first-child{width:33px;height:33px;stroke-width:1.63}
+#quickMode{color:#042a25;background:#73ebcd;border-color:#8ff8de}
+#quickMode small{color:#144b43}
+#decisionMode{color:#f6fbff;background:#102531f2;border-color:#6f919e}
+#decisionMode svg{color:#93eddd}
+#decisionMode small{color:#c3d7df}
+#launch .launchModes button:focus-visible{outline:3px solid #fff;outline-offset:5px}
+.launchNote{margin:25px 0 0;color:#c1d3da;font-size:clamp(13px,.95vw,16px);letter-spacing:-.023em;font-weight:440;line-height:1.62;text-wrap:pretty}
+@media(hover:hover){
+ #launch .launchModes button:hover{transform:translateY(-2px)}
+ #quickMode:hover{background:#9cf8dd}
+ #decisionMode:hover{background:#1b3643;border-color:#a6ded9}
+}
+@media(max-width:800px) and (min-height:541px),(orientation:portrait){
+ .launchScene{
+  --margin:clamp(18px,5.8vw,42px);
+  justify-content:center;align-items:flex-end;
+  padding-top:calc(clamp(105px,31dvh,455px) + var(--safe-t));padding-bottom:calc(clamp(25px,6.5dvh,95px) + var(--safe-b));
+  background:linear-gradient(0deg,#06151e 0%,#06151ef7 29%,#051720cc 48%,#06151d14 77%,#041015b0),
+   url(suite.webp) 35% 0/auto 75% no-repeat,#06151e;
+ }
+ #launch .brand{top:calc(23px + var(--safe-t));gap:7px}
+ #launch .brand b{font-size:19px}
+ #launch .brand svg{width:29px;height:29px}
+ .launchMain{width:min(100%,510px)}
+ .launchType{font-size:clamp(15px,3.3vw,20px);gap:9px}
+ .launchType::before{width:19px}
+ #launchTitle{font-size:clamp(44px,12.4vw,72px);margin:.12em 0 .56em}
+ .launchModes{gap:12px}
+ #launch .launchModes button{gap:12px;min-height:clamp(83px,11.45dvh,115px);padding:15px 16px;border-radius:14px}
+ #launch .launchModes b{font-size:clamp(21px,5.46vw,28px)}
+ #launch .launchModes small{font-size:clamp(13px,3.32vw,16px);margin-top:4px}
+ #launch .launchModes svg{width:18px;height:18px}
+ #launch .launchModes svg:first-child{width:27px;height:27px}
+ .launchNote{font-size:13px;margin-top:19px;text-wrap:balance}
+}
+@media(max-width:370px) and (orientation:portrait){
+ .launchScene{--margin:15px;padding-top:calc(22dvh + var(--safe-t));padding-bottom:calc(22px + var(--safe-b))}
+ #launch .launchModes button{padding:13px 11px;gap:8px;min-height:80px}
+ #launch .launchModes svg:first-child{width:23px;height:23px}
+ #launch .launchModes b{font-size:20px}
+ #launch .launchModes small{font-size:12.3px}
+ .launchNote{font-size:12px;margin-top:15px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .launchScene{--margin:4.3vw;padding-top:calc(15px + var(--safe-t));padding-bottom:calc(12px + var(--safe-b))}
+ .launchMain{width:clamp(304px,45vw,438px)}
+ #launch .brand{top:calc(17px + var(--safe-t));gap:7px}
+ #launch .brand b{font-size:18px}
+ #launch .brand svg{width:27px;height:27px}
+ .launchType{font-size:14px;gap:9px}
+ #launchTitle{font-size:clamp(34px,10.5dvh,50px);margin:.06em 0 .38em}
+ .launchModes{gap:9px}
+ #launch .launchModes button{padding:10px 14px;min-height:clamp(60px,19dvh,88px);gap:11px;border-radius:12px}
+ #launch .launchModes b{font-size:20px}
+ #launch .launchModes small{font-size:12.5px;margin-top:2px}
+ #launch .launchModes svg:first-child{width:25px;height:25px}
+ #launch .launchModes svg{width:18px;height:18px}
+ .launchNote{font-size:11.8px;margin-top:12px}
+}
+@media(orientation:landscape) and (max-height:330px){
+ #launch .launchModes button{padding:7px 10px;min-height:59px}
+ .launchNote{margin-top:8px}
+}
+#goHome{justify-content:center;width:100%;margin-top:15px;min-height:46px}
+#selectedMode{color:var(--mint)}
+
+
+/* A steady, non-overlapping action strip. Its height stays put during a grip. */
+#coachBar{
+ --strip:62px;display:flex;align-items:center;justify-content:center;gap:13px;
+ min-height:var(--strip);flex:0 0 var(--strip);padding:5px 14px;
+ background:#24241e;border-top:1px solid #6f6343;color:#ffecba;
+ font-size:clamp(16px,1.23vw,21px);letter-spacing:-.025em;font-weight:645;line-height:1.34;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+#coachBar>svg{width:23px;height:23px;color:#ffe075;stroke-width:1.92}
+#coachBar.release{background:#0c3b35;color:#a3ffe3;border-color:#6cdac3}
+#coachBar.release>svg{color:#a3ffe3}
+#coachText{flex:0 1 auto;max-width:100%}
+#coachAction{min-height:44px;line-height:1.15;padding:6px 17px;flex:none;text-align:center;white-space:nowrap;font-size:16px;font-weight:715;border-radius:8px;letter-spacing:-.02em}
+#coachClose{padding:0;flex:none;color:#f2dfb4;width:40px;min-height:40px;border:0;background:transparent;border-radius:50%}
+#coachClose:hover{background:#ffffff12}
+#coachClose svg{width:20px;height:20px}
+body.coached #widePrompt,body.coached #jawHint,body.coached #tag{display:none!important}
+#controls .hint,#jawBar #jawHint,#choiceHint{color:#ffe091;border-color:#9e823c;background:#302b1e;font-weight:675}
+#choiceHelp{display:flex;align-items:center;gap:10px;margin:0 0 12px;color:#ffe6a4;font-size:15px;font-weight:580}
+#choiceHint{min-height:40px;flex:none;padding:6px 12px}
+#choiceHint[aria-pressed="true"]{color:#211e13;background:#ffe292}
+#choiceHint svg{width:17px;height:17px}
+body button[data-hint="next"]{border-color:#ffe371!important;box-shadow:inset 0 0 0 1.5px #ffe371,0 0 0 2px #161509c9,0 0 16px #ffda5a44;outline:0}
+body button[data-hint="next"]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#view #wipeLens[data-hint],#coachAction[data-hint],#jawBar #fireJaw[data-hint]{background:#ffe084;color:#29210c}
+#view #wipeLens[data-hint] svg{color:#483918}
+#toolGrid button[data-hint],#actions button[data-hint]{background:#403821;color:#fff0aa}
+#actions button[data-hint] .letter{background:#ffe28c;color:#16212b}
+#view #marker{
+ width:40px;height:40px;border:3px solid #ffe261;
+ background:#ffdf5514;box-shadow:0 0 0 2px #261908ad,0 0 15px #29160388,inset 0 0 0 1px #291704b5;
+ display:grid;place-items:center;z-index:3
+}
+#marker::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff58c;box-shadow:0 0 0 1.5px #261705e0}
+#marker::after{content:"";position:absolute;inset:-5px;border:2px solid #fff18b;border-radius:50%;animation:markTarget 1.7s ease-out infinite}
+@keyframes markTarget{0%{opacity:.9;transform:scale(.95)}84%,100%{opacity:0;transform:scale(1.47)}}
+#dragRoute{height:0;transform-origin:0 0;pointer-events:none;z-index:2;filter:drop-shadow(0 0 1.5px #251400) drop-shadow(0 1px 2px #301e0d)}
+#dragRoute i{position:absolute;left:17px;right:4px;top:-1.5px;height:3px;background:repeating-linear-gradient(90deg,#ffeb7a 0 7px,transparent 7px 11px)}
+#dragGoal{position:absolute;right:0;top:0;width:15px;height:15px;transform:translate(26%,-50%) rotate(45deg);border-top:4px solid #ffec7a;border-right:4px solid #ffec7a;border-radius:1px}
+#dragRoute:after{content:"";position:absolute;right:-12px;top:-12px;width:24px;height:24px;border-radius:50%;border:2px solid #ffec7a77;box-sizing:border-box;background:#ffdf5b23}
+#view:has(#dragRoute:not([hidden])) #marker{width:36px;height:36px}
+#view:has(#marker:not([hidden])) #aim:not(.lock){opacity:.42}
+@media(max-width:1100px),(pointer:coarse){
+ #coachBar{--strip:58px;font-size:15px;gap:9px;padding:4px 8px}
+ #coachAction{font-size:15px;padding:7px 12px;min-height:41px}
+ #coachBar>svg{width:19px;height:19px}
+ #coachClose{width:36px}
+ #choiceHelp{font-size:14px}
+}
+@media(max-width:800px) and (orientation:portrait){
+ body.lap.coached:not(.wide-view) #field{height:clamp(330px,calc(50dvh + 55px),625px)}
+}
+@media(max-width:800px),(pointer:coarse){
+ #view #marker{width:42px;height:42px}
+ #view:has(#dragRoute:not([hidden])) #marker{width:38px;height:38px}
+}
+@container (max-width:535px){
+ #coachBar{--strip:58px;padding:4px 3px 4px 10px;gap:6px;font-size:14px;justify-content:flex-start}
+ #coachText{flex:1;text-wrap:balance;line-height:1.37}
+ #coachAction{font-size:14px;padding-inline:10px}
+ #coachClose{width:36px;min-height:42px}
+ #coachBar>svg{width:17px;height:17px}
+}
+@container (max-width:371px){
+ #coachBar{font-size:13.5px;gap:3px;padding-left:8px}
+ #coachBar>svg{display:none}
+ #coachAction{font-size:13px;padding-inline:8px}
+ #coachClose{width:33px}
+ #jawBar #jawHint{padding-inline:5px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #coachBar{--strip:46px;gap:5px;font-size:13px;padding:3px 5px 3px 9px}
+ #coachAction{min-height:36px;font-size:13px;padding-inline:9px}
+ #coachClose{width:33px;min-height:36px}
+ #coachBar>svg{display:none}
+ #choiceHint{min-height:36px;padding:4px 8px}
+ #choiceHelp{margin-bottom:7px}
+ #view #marker,#view:has(#dragRoute:not([hidden])) #marker{width:32px;height:32px;border-width:2.5px}
+ #dragRoute i{left:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ #marker::after{animation:none;opacity:.45}
+ #launch .launchModes button{transition:none;transform:none!important}
+}
+
+
+/* Reuse the empty middle of the header when a phone is held horizontally
+   with browser chrome visible. Both the drag path and vital signs stay in view. */
+@media(orientation:landscape) and (max-height:349px){
+ .lap.coached:not(.wide-view) #monitor{
+   position:absolute;top:calc(-1 * var(--header));left:130px;
+   width:clamp(186px,calc(100vw - 306px - var(--safe-l) - var(--safe-r)),420px);
+   height:calc(var(--header) - 1px);padding:0 6px;gap:3px;background:#0b141a;pointer-events:none
+ }
+ .lap.coached header #timer,.lap.coached header #expand,.lap.coached header .topic,.lap.coached header button svg{display:none}
+ .lap.coached header{padding-inline:10px}
+ .lap.coached .brand b{font-size:18px}
+ .lap.coached .brand svg{width:26px;height:26px}
+ .lap.coached header button{font-size:13px;padding-inline:8px}
+ .lap.coached #monitor strong{font-size:15px}
+ .lap.coached #monitor small{font-size:10px}
+ .lap.coached #monitor .track canvas{display:none}
+ .lap.coached #view #caption{top:4px;left:5px;padding:4px 6px;font-size:11px}
+ .lap.coached #view #scopeData{top:3px;right:5px}
+ .lap.coached #view #wipeLens{top:45px}
+ .lap.coached #view #msg{padding:5px 7px;font-size:12px;line-height:1.3}
+}
+@media(orientation:landscape) and (max-height:349px) and (max-width:550px){
+ .lap.coached .brand b{display:none}
+ .lap.coached:not(.wide-view) #monitor{left:46px;width:calc(100vw - 216px - var(--safe-r) - var(--safe-l))}
+}

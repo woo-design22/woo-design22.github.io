@@ -5,13 +5,13 @@ let lockedJaw=null,independent=false,reviews=[],sessionData=[],sessionStart=0,hi
 let activity=null,lastActivitySample=-1
 function setGuidance(next){
  if(drag||lockedJaw||revision||step>0)return
- independent=next
+ independent=next;coachEnabled=!next
  for(let k of [false,true]){
     let b=$(k?'independent':'guided')
     b.classList.toggle('selected',k===next)
     b.setAttribute('aria-pressed',String(k===next))
  }
- $('planNote').textContent=independent?'수술 중에는 필요한 기구와 조작법을 먼저 알려 주지 않습니다.':'단계별로 기구 선택과 조작법을 안내합니다.'
+ $('planNote').textContent=independent?'수술 중에는 필요한 기구와 조작법을 먼저 알려 주지 않습니다.':'수술 중에는 누를 버튼과 기구를 움직일 방향을 보여 줍니다.'
 }
 function logAction(type,details={}){
  if(revision)return
@@ -43,7 +43,7 @@ function beginRecord(){
 }
 function exportRecord(){
  const result={
-   format:'lap-case/2',build:'2.5.2',scenario:variant+1,mode:independent?'직접 판단':'안내',
+   format:'lap-case/2',build:'2.6.0',scenario:variant+1,route:modeTitle(),mode:independent?'직접 판단':'안내',
    disclaimer:'가상의 게임 기록입니다. 거리는 모형 좌표이고 시간은 게임 경과 초입니다. 진료와 숙련도 평가에 쓸 수 없습니다.',
    seconds:+(elapsed*.001).toFixed(1),hints:hintCount,retries:errors,stages:reviews,events:sessionData
  }
@@ -65,7 +65,7 @@ function configurePractice(){
  }else $('plan').hidden=true
  if(!revision&&step!==22&&activity?.s!==step)beginActivity()
  if(step===22&&!revision){
-    $('actions').insertAdjacentHTML('afterbegin','<div class="outcome"><span>단서 '+hintCount+'회</span><span>다시 잡기 '+sessionData.filter(m=>m.type==='regrip').length+'회</span><span>다시 열기 '+sessionData.filter(m=>m.type==='reopen').length+'회</span></div>')
+    $('actions').insertAdjacentHTML('afterbegin','<div class="outcome"><span>힌트 요청 '+hintCount+'회</span><span>다시 잡기 '+sessionData.filter(m=>m.type==='regrip').length+'회</span><span>다시 열기 '+sessionData.filter(m=>m.type==='reopen').length+'회</span></div>')
     decisionReview()
     visionReview()
     btn('actions','조작 기록 저장 · JSON',exportRecord)
@@ -210,17 +210,6 @@ let seenField=new Set()
 function evidenceSite(zone){
  if(zone==='wall')return pickPoint(appendix,variant?.794:.875,variant?.461:.5)
  return variant?poolCenter.clone():V(2.24,-1.88,-.11)
-}
-function surveyGuide(){
- if(!independent||step!==7||revision)return
- let missing=seenField.has('wall')?'space':'wall'
- if(seenField.size===2){say('두 곳에서 확인한 내용을 바탕으로 수술 기록을 고르세요.',true);return}
- hintCount++;logAction('hint',{site:missing})
- assist=true
- mode(false);homeCamera()
- zoom=1.45;yaw=0;pitch=-.073;focusOffset.set(1.34,-.48,0)
- marker=evidenceSite(missing);$('marker').hidden=false
- say(missing==='wall'?'충수 끝 쪽에 벽이 끊긴 곳이 있는지 살펴보세요.':'충수 바로 아래에 고인 액체가 있는지 살펴보세요.',true)
 }
 function surveyPanel(){
  const a=seenField.has('wall'),b=seenField.has('space')

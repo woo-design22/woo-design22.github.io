@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-build" content="lap-2.5.2">
+<meta name="game-build" content="lap-2.6.0">
 <meta name="theme-color" content="#080f15">
-<meta name="description" content="두 가상 증례의 기록을 읽고 실시간 3D 복강경 시야에서 기구를 움직여 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
+<meta name="description" content="힌트를 따라 바로 수술하거나, 환자 기록을 보고 진단부터 직접 판단해 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
 <title>응급수술실 | 복강경 충수절제술</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="suite.webp">
 
-<link rel="stylesheet" href="screen.css?v=2.5.0">
+<link rel="stylesheet" href="screen.css?v=2.6.0">
 </head>
-<body class="intro">
+<body class="intro launching">
 <svg id="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
  <symbol id="camIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3m0 12v3m-9-9h3m12 0h3"/></symbol>
  <symbol id="hintIcon" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7z"/></symbol>
@@ -24,6 +24,41 @@
  <symbol id="handsIcon" viewBox="0 0 24 24"><path d="m15 6 4 4M4 20l3-6L18 3l3 3-11 11-6 3zM7 14l3 3"/></symbol>
  <symbol id="clockIcon" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4m4 4 2-2"/></symbol>
 </svg>
+<script>
+let gameReady=false,queuedRoute=null
+function launchGame(quick){
+ if(gameReady){enterGame(quick);return}
+ if(queuedRoute!==null)return
+ queuedRoute=quick
+ const current=document.getElementById(quick?'quickDetails':'decisionDetails')
+ current.dataset.label=current.textContent
+ current.textContent='게임을 불러오고 있습니다…'
+ current.setAttribute('role','status')
+ document.getElementById('quickMode').disabled=document.getElementById('decisionMode').disabled=true
+}
+</script>
+<section id="launch" aria-labelledby="launchTitle">
+ <div class="launchScene">
+  <div class="brand"><svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><circle cx="19" cy="19" r="15.5" stroke="currentColor" stroke-width="2.6" stroke-dasharray="19.6 4.75" stroke-dashoffset="-2.6"/><path fill="currentColor" stroke="none" d="M16.1 10h5.8v6.1H28v5.8h-6.1V28h-5.8v-6.1H10v-5.8h6.1Z"/></svg><b>응급수술실</b></div>
+  <div class="launchMain">
+   <p class="launchType">복강경 충수절제술</p>
+   <h1 id="launchTitle">맹장 수술</h1>
+   <div class="launchModes">
+    <button id="quickMode" type="button" aria-labelledby="quickLabel" aria-describedby="quickDetails" onclick="launchGame(true)">
+     <svg aria-hidden="true"><use href="#handsIcon"/></svg>
+     <span><b id="quickLabel">바로 수술하기</b><small id="quickDetails">힌트를 보며 수술부터 시작합니다.</small></span>
+     <svg aria-hidden="true"><use href="#chevron"/></svg>
+    </button>
+    <button id="decisionMode" type="button" aria-labelledby="decisionLabel" aria-describedby="decisionDetails" onclick="launchGame(false)">
+     <svg aria-hidden="true"><use href="#fileIcon"/></svg>
+     <span><b id="decisionLabel">판단하고 수술하기</b><small id="decisionDetails">환자 기록을 읽고 진단부터 결정합니다.</small></span>
+     <svg aria-hidden="true"><use href="#chevron"/></svg>
+    </button>
+   </div>
+   <p class="launchNote">가상 환자를 다룬 게임입니다. 실제 진료나 수술 훈련에 쓸 수 없습니다.</p>
+  </div>
+ </div>
+</section>
 <header>
  <div class="brand">
   <svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><circle cx="19" cy="19" r="15.5" stroke="currentColor" stroke-width="2.6" stroke-dasharray="19.6 4.75" stroke-dashoffset="-2.6"/><path fill="currentColor" stroke="none" d="M16.1 10h5.8v6.1H28v5.8h-6.1V28h-5.8v-6.1H10v-5.8h6.1Z"/></svg>
@@ -47,7 +82,7 @@
   <div id="introHeading">
     <div id="heroCode"></div><h2 id="hero"></h2><div id="lede"></div>
     <div id="heroActions">
-      <button id="beginCase" class="on" onclick="goToCase()">진료 시작<svg><use href="#chevron"/></svg></button>
+      <button id="beginCase" class="on" onclick="goToCase()">질문 보기<svg><use href="#chevron"/></svg></button>
       <button id="inspectButton" onclick="openAtlas()"><svg><use href="#camIcon"/></svg><span>3D <span class="longLabel">복강경 </span>둘러보기</span><svg><use href="#chevron"/></svg></button>
       <button id="benchButton" onclick="openBench()"><svg><use href="#handsIcon"/></svg>조직 반응 실험</button>
     </div>
@@ -55,7 +90,8 @@
   <div id="tag"></div>
   <div id="aim"><span></span></div>
   <div id="pin" hidden></div>
-  <div id="marker" hidden></div>
+  <div id="marker" hidden aria-hidden="true"></div>
+  <div id="dragRoute" hidden aria-hidden="true"><i></i><span id="dragGoal"></span></div>
   <div id="bar"></div>
   <div id="localMeter" hidden>
    <div><b id="liveRate"></b><span id="liveTouch"></span></div>
@@ -67,9 +103,16 @@
     <div id="toolGrid" role="group" aria-label="기구 선택"></div>
   </div>
  </div>
- <div id="widePrompt"></div>
+ <div id="coachBar" hidden>
+   <svg aria-hidden="true"><use href="#hintIcon"/></svg>
+   <span id="coachText" role="status" aria-atomic="true"></span>
+   <button type="button" id="coachAction" hidden></button>
+   <button type="button" id="coachClose" aria-label="힌트 끄기" title="힌트 끄기" onclick="hideCoach()"><svg aria-hidden="true"><use href="#exitIcon"/></svg></button>
+  </div>
+  <div id="widePrompt"></div>
  <div id="jawBar" hidden>
    <span id="jawText" role="status"></span>
+   <button id="jawHint" onclick="showHint()">힌트</button>
    <button id="releaseJaw" onclick="reopen()">다시 열기</button>
    <button id="fireJaw" onclick="fire()">봉합·절단</button>
  </div>
@@ -91,6 +134,7 @@
    <article id="chart"></article>
    <section id="plan" hidden><div class="options"><button id="guided" onclick="setGuidance(false)">안내</button><button id="independent" onclick="setGuidance(true)">직접 판단</button></div><small id="planNote"></small></section>
    <p id="prompt"></p>
+   <div id="choiceHelp" hidden><button type="button" id="choiceHint" onclick="answerHint()" aria-pressed="false"><svg aria-hidden="true"><use href="#hintIcon"/></svg>힌트</button><span id="choiceText" role="status" aria-atomic="true"></span></div>
    <div id="actions"></div>
    <div id="toolTip"></div>
  </div>
@@ -101,9 +145,10 @@
 </footer>
 <dialog id="resetBox">
  <div class="heading"><b>증례 선택</b><button aria-label="닫기" onclick="closeDialog('resetBox')"><svg><use href="#exitIcon"/></svg></button></div>
- <p>증례를 선택하면 현재 진행 기록이 초기화됩니다.</p>
+ <p>‘<b id="selectedMode"></b>’로 진행 중입니다. 새로 시작하면 지금까지의 기록이 지워집니다.</p>
  <button class="caseChoice" onclick="start(0)"><label>CASE 01</label><b>오른쪽 아랫배 통증</b><small>김민준 · 29세 남성</small><svg><use href="#chevron"/></svg></button>
  <button class="caseChoice" onclick="start(1)"><label>CASE 02</label><b>발열과 복막 자극</b><small>이현우 · 42세 남성</small><svg><use href="#chevron"/></svg></button>
+  <button id="goHome" onclick="returnHome()">처음 화면으로 돌아가기</button>
 </dialog>
 <dialog id="info">
  <div class="heading"><b>복강경 충수절제술</b><button aria-label="닫기" onclick="closeDialog('info')"><svg><use href="#exitIcon"/></svg></button></div>
@@ -113,16 +158,17 @@
  <button id="beginCheck" onclick="startDeviceCheck()">이 기기에서 점검</button>
  <small id="checkResult"></small>
  </div>
- <p>흔히 ‘맹장 수술’이라고 부르는 수술입니다. 이 게임에서는 맹장 끝에 붙은 가느다란 충수를 찾아 제거하고 환자가 회복하는 과정을 살핍니다. 처음에는 환자의 증상과 CT 판독을 보고 진단을 고르세요. 잘못 골라도 다시 판단할 수 있습니다.</p>
+ <p>흔히 ‘맹장 수술’이라고 부르는 수술입니다. 이 게임에서는 맹장 끝에 붙은 가느다란 충수를 찾아 제거하고 환자가 회복하는 과정을 살핍니다. ‘바로 수술하기’에서는 수술 전 확인을 마쳤다고 가정합니다. ‘판단하고 수술하기’에서는 환자의 증상과 CT 판독을 보고 진단부터 고르세요. 잘못 골라도 다시 선택할 수 있습니다.</p>
  <dl>
   <dt class="touchHelp">휴대폰</dt><dd class="touchHelp">수술 화면을 넓히려면 오른쪽 위의 확대 버튼을 누르세요. 하단의 ‘기구’를 눌러 도구를 바꾸고, ‘시야’를 선택한 뒤 한 손가락으로 돌려 보세요. 두 손가락을 벌리면 확대되고 함께 움직이면 시야 중심이 옮겨집니다.</dd>
-  <dt>시야 확보</dt><dd>카메라를 움직여도 같은 자리에 얼룩이 보이면 ‘렌즈 닦기’를 누르세요. 장을 덮은 노란 지방막은 큰그물입니다. 무손상 집게로 늘어진 아래쪽을 잡고 위로 끌어올리세요. ‘시야 확보’가 뜨면 손을 놓으세요.</dd>
+  <dt>시야 확보</dt><dd>카메라를 움직여도 같은 자리에 얼룩이 보이면 ‘렌즈 닦기’를 누르세요. 장을 덮은 노란 지방막은 큰그물입니다. 무손상 집게로 늘어진 아래쪽을 잡고 위로 끌어올리세요. 손을 떼라는 안내가 뜨면 놓으세요.</dd>
   <dt>시야 이동</dt><dd>오른쪽 버튼으로 드래그하면 회전합니다. Shift를 누른 채 드래그하면 중심이 옮겨집니다. 마우스 휠이나 두 손가락으로 확대하세요. 터치로 회전할 때는 ‘시야’를 먼저 누릅니다. 시야 오른쪽 위의 확대 아이콘이나 F로 넓게 볼 수 있습니다.</dd>
   <dt>기구 선택</dt><dd>기구 그림이나 숫자 1~7을 누릅니다. 마우스 왼쪽 버튼이나 손가락으로 누른 채 아래로 당기거나 위로 끌어올리세요.</dd>
   <dt>봉합기</dt><dd>회전 버튼 또는 Q와 E로 각도를 바꿉니다. 위치를 맞춰 길게 누르면 조직을 문 채 멈춥니다. 화면을 돌려 봉합기 양끝과 사이에 물린 조직을 확인한 뒤 ‘다시 열기’나 ‘봉합·절단’을 누르세요.</dd>
   <dt>직접 판단</dt><dd>절제 전 수술 소견을 기록할 때 충수 끝 쪽의 벽과 그 아래 공간을 따로 짚습니다. 두 곳을 확인하면 선택지가 열립니다.</dd>
-  <dt>포트 조작</dt><dd>첫 화면에서 ‘조직 반응 실험’과 ‘포트 조작’을 누릅니다. 손잡이를 움직이면 집게 끝이 반대 방향으로 움직입니다. 휠이나 W·S로 전진과 후진, Q·E로 회전, G로 잡기와 놓기를 조절합니다. 터치에서는 시야 아래 버튼을 쓰세요.</dd>
-  <dt>막힐 때</dt><dd>‘단서’를 누르면 설명과 함께 목표 지점이 표시됩니다. ‘정면’ 또는 R로 시야를 초기화합니다.</dd>
+  <dt>포트 조작</dt><dd>‘판단하고 수술하기’에서 ‘조직 반응 실험’과 ‘포트 조작’을 차례로 누르세요. 손잡이를 움직이면 집게 끝이 반대 방향으로 움직입니다. 휠이나 W·S로 전진과 후진, Q·E로 회전, G로 잡기와 놓기를 조절합니다. 터치에서는 시야 아래 버튼을 쓰세요.</dd>
+  <dt>처음 화면</dt><dd>위쪽의 ‘증례 선택’을 누르면 다른 환자로 시작하거나 처음 화면으로 돌아갈 수 있습니다. 진행 중인 기록은 지워집니다.</dd>
+   <dt>막힐 때</dt><dd>‘힌트’ 또는 H를 누르세요. 노란색 버튼을 누르고, 원이 나타나면 원 안을 누르세요. 화살표가 보이면 끝까지 끌고, 놓으라는 안내가 뜰 때 손을 떼세요. 힌트 옆 ×를 누르면 안내가 꺼집니다. ‘바로 수술하기’에서는 노란 원 안을 누르면 기구가 원의 중심에 맞춰집니다.</dd>
  </dl>
  <p>장기의 위치와 조직에 걸리는 힘을 단순화했습니다. 증례를 진행할 때는 기구가 들어가는 깊이를 자동으로 맞춥니다. 마취와 진입, 조직 박리, 지혈과 회복의 일부는 생략했습니다. 화면 수치와 판정은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
  <a href="evidence.html#vision" target="_blank" rel="noopener">시야와 해부 구조 ↗</a>　 <a href="evidence.html#video" target="_blank" rel="noopener">영상 비교 ↗</a>　 <a href="evidence.html" target="_blank" rel="noopener">단계별 의학 근거와 한계 ↗</a>
@@ -151,6 +197,6 @@ window.addEventListener('error',e=>{
 </script>
 <script src="three.min.js?v=2.5.0"></script><script src="maps.js?v=2.5.0"></script><script src="serosa.js?v=2.5.0"></script><script src="optic.js?v=2.5.2"></script><script src="scene.js?v=2.5.0"></script>
 <script src="elastic.js?v=2.5.0"></script><script src="physiology.js?v=2.5.0"></script><script src="instruments.js?v=2.5.0"></script><script src="plane.js?v=2.5.0"></script><script src="kinematics.js?v=2.5.0"></script><script src="surgery-motion.js?v=2.5.0"></script><script src="theatre.js?v=2.5.0"></script>
-<script src="scope.js?v=2.5.2"></script><script src="tactile.js?v=2.5.0"></script><script src="practice.js?v=2.5.2"></script><script src="game.js?v=2.5.0"></script><script src="exposure.js?v=2.5.0"></script><script src="input.js?v=2.5.1"></script>
+<script src="scope.js?v=2.5.2"></script><script src="tactile.js?v=2.5.0"></script><script src="practice.js?v=2.6.0"></script><script src="game.js?v=2.6.0"></script><script src="exposure.js?v=2.6.0"></script><script src="coach.js?v=2.6.0"></script><script src="input.js?v=2.6.0"></script>
 </body>
 </html>

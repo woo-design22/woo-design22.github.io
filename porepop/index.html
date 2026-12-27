@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2827">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<title>포어팝 · Porepop</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--mint:#a3f5db}
+html,body{margin:0;color:#f4fffb;background:#0b2827;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#cover{display:grid;min-height:100vh;min-height:100dvh;place-items:center;position:relative;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));z-index:2;isolation:isolate;background:radial-gradient(ellipse at 36% 6%,#21665b 0,transparent 54%),linear-gradient(140deg,#0f3d38,#061c20 93%)}
+#cover:before{content:"";position:fixed;z-index:-1;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 45% 50%,#83f2cd29,transparent);background-size:19px 19px;mask-image:linear-gradient(117deg,#0007,transparent 59%,#0004)}
+main{text-align:center;width:min(100%,352px);letter-spacing:-.035em;color:#dafff3}
+.brand{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 38px 0;font:900 35px/1 "Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif;color:white;letter-spacing:-2.3px}
+.brand img{width:46px;height:46px}
+form{position:relative;text-align:left;border:1px solid #a5f9dc32;border-radius:26px;box-shadow:0 24px 56px -30px #00171188,inset 0 1px 0 #def7ef0a;padding:31px 30px 27px;background:linear-gradient(150deg,#eefffa12,#bde6dd04),#0a2b2b99;backdrop-filter:blur(20px)}
+h1{font-size:20px;letter-spacing:-.05em;display:flex;align-items:center;gap:8px;color:white;margin:0 0 9px}
+h1 svg{color:var(--mint)}
+label{display:block;color:#c6e7dd;font-size:14px;line-height:1.5}
+input,button{width:100%;appearance:none;border:0;border-radius:13px;text-align:center;height:54px;outline-offset:3px;outline-color:#95eaca;font-family:inherit}
+input{background:#061f21b3;border:1px solid #cffbea3b;color:#effffb;font-size:26px;font-family:Arial,sans-serif;letter-spacing:.69em;padding:.1em 0 .1em .69em;margin:21px 0 0;caret-color:var(--mint)}
+input:focus{border-color:#99f0d2;outline:none;box-shadow:0 0 0 3px #7df7ce19}
+input[aria-invalid=true]{border-color:#ffae9c}
+input::placeholder{color:#bddace44}
+button{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-size:16px;font-weight:800;background:var(--mint);color:#0c392e;transition:background .17s;height:49px;letter-spacing:-.03em}
+button:hover{background:#c5ffef}
+button:disabled{cursor:progress;opacity:.8}
+button:disabled svg{display:none}
+button:disabled:before{content:"";width:14px;height:14px;border:2px solid #448672;border-top-color:transparent;border-radius:50%;animation:spin 1s infinite linear;margin-right:5px}
+@keyframes spin{to{transform:rotate(1turn)}}
+#msg{margin:0;padding:7px 0;min-height:35px;color:#ffc4b4;font-size:13px;line-height:1.55;word-break:keep-all}
+#msg.info{color:#b2e4d5}
+a{display:inline-flex;gap:4px;align-items:center;margin:24px 0 0;text-decoration:none;color:#abcec4;font-size:14px;min-height:32px}
+a:hover{color:#fff}
+iframe{display:block;border:0;position:fixed;width:100%;height:100%;inset:0;background:#102f30;z-index:1}
+@media(max-height:540px){.brand{margin:0 0 14px;font-size:27px}.brand img{height:33px;width:33px}form{padding:21px 26px}input{margin-top:12px;height:46px}a{margin:9px 0 0}#cover{padding-block:14px}}
+@media(max-width:360px){form{padding-inline:20px}}
+</style>
+</head>
+<body>
+<div id="cover">
+<main>
+<div class="brand"><img src="icon.svg" alt="">porepop</div>
+<form id="unlock" autocomplete="off">
+<h1><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.4v2.4"/></svg>포어팝</h1>
+<label for="pin">비밀번호 네 자리를 입력해 주세요.</label>
+<input id="pin" type="password" autocomplete="off" maxlength="4" enterkeyhint="go" inputmode="numeric" placeholder="••••" aria-describedby="msg" required>
+<p id="msg" role="status" aria-live="polite"></p>
+<button type="submit"><span>게임 시작</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+</form>
+<a href="../"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>대문으로</a>
+<noscript>자바스크립트를 켜야 플레이할 수 있어요.</noscript>
+</main>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),form=$('#unlock'),pin=$('#pin'),button=$('button'),label=$('button span'),msg=$('#msg'),cover=$('#cover');
+const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)),text=new TextDecoder(),encoder=new TextEncoder();
+const salt=decode('sbmM1cUwbg/2sGoJBQ86x5HFaivwPlZi'),iterations=850000,index=decode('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');
+let busy=false,frame=null,timeout=0;
+const notice=(s,info=false)=>{msg.textContent=s;msg.className=info?'info':''};
+const fail=(s,bad=false)=>{
+ clearTimeout(timeout);if(frame){frame.remove();frame=null}
+ delete window.getGameImage;
+ pin.disabled=button.disabled=busy=false;pin.value='';pin.setAttribute('aria-invalid',String(bad));
+ label.textContent='게임 시작';notice(s);pin.focus({preventScroll:true});
+};
+const unseal=(key,name,data)=>crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:encoder.encode('porepop:'+name)},key,data.subarray(12));
+pin.addEventListener('input',()=>{pin.value=pin.value.replace(/[^0-9]/g,'');pin.removeAttribute('aria-invalid');notice('')});
+form.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(busy)return;
+ if(!/^\d{4}$/.test(pin.value))return fail('숫자 네 자리를 입력해 주세요.',true);
+ if(!window.crypto?.subtle||!window.DecompressionStream)return fail('최신 버전의 브라우저에서 다시 열어 주세요.');
+ busy=pin.disabled=button.disabled=true;label.textContent='확인 중';notice('');
+ try{
+   const base=await crypto.subtle.importKey('raw',encoder.encode(pin.value),'PBKDF2',false,['deriveKey']);
+   pin.value='';
+   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},base,{name:'AES-GCM',length:256},false,['decrypt']);
+   let entries;
+   try{entries=JSON.parse(text.decode(await unseal(key,'index',index)))}
+   catch{return fail('비밀번호가 맞지 않아요. 다시 입력해 주세요.',true)}
+   label.textContent='게임 준비 중';notice('게임을 불러오고 있어요.',true);
+   async function read(name){
+     const [filename]=entries[name];
+     const control=new AbortController(),timer=setTimeout(()=>control.abort(),45000);
+     try{
+       const response=await fetch('./data/'+filename,{signal:control.signal,credentials:'omit'});
+       if(!response.ok)throw Error('Missing resource');
+       return await unseal(key,name,new Uint8Array(await response.arrayBuffer()));
+     }finally{clearTimeout(timer)}
+   }
+   const game=await read('app');
+   const page=await new Response(new Blob([game]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+   window.getGameImage=async name=>{
+     if(!/^(?:buds|grasp|(?:person|skin|after)\d+)$/.test(name)||!Object.hasOwn(entries,name))throw Error('Invalid image');
+     return URL.createObjectURL(new Blob([await read(name)],{type:entries[name][1]}));
+   };
+   notice('피부와 도구를 준비하고 있어요.',true);
+   frame=document.createElement('iframe');frame.id='play';frame.title='포어팝';frame.allowFullscreen=true;
+   frame.srcdoc=page;frame.inert=true;document.body.appendChild(frame);
+   timeout=setTimeout(()=>fail('로딩이 오래 걸려요. 연결을 확인하고 다시 시도해 주세요.'),90000);
+ }catch{return fail('게임을 열지 못했어요. 새로고침 후 다시 시도해 주세요.')}
+});
+window.addEventListener('message',e=>{
+ if(!frame||e.source!==frame.contentWindow||e.origin!==location.origin)return;
+ if(e.data==='porepop-ready'){
+   clearTimeout(timeout);cover.hidden=true;document.body.style.overflow='hidden';
+   frame.inert=false;frame.contentWindow.focus();
+ }else if(e.data==='porepop-error')fail('인터넷 연결과 브라우저의 그래픽 가속 설정을 확인해 주세요.');
+});
+window.addEventListener('pageshow',e=>{pin.value='';if(e.persisted)location.reload()});
+if(matchMedia('(hover:hover)').matches)pin.focus({preventScroll:true});
+})();
+</script>
+</body>
+</html>

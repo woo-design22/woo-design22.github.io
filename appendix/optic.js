@@ -161,7 +161,10 @@ const organicFragment=commonLight+`
     if(kind==1.||kind==4.||kind==6.){
       albedo=texture2D(uOmentum,q).rgb;
       // The variations below model thin vascular fascia between lobules.
-      albedo=mix(albedo,vec3(.952,.694,.577),.12+feature.y*.33);
+      vec4 fascia=texture2D(uDetail,uv*.73+vec2(.38,.17));
+      float fatHue=smoothstep(.241,.758,.611*fascia.r+.389*fold.b);
+      albedo=mix(albedo,vec3(.952,.694,.577),.223+feature.y*.261);
+      albedo=mix(albedo,mix(vec3(.869,.498,.334),vec3(.991,.791,.493),fatHue),.216+.122*fascia.a);
       albedo*=vec3(1.021,.966,.935);
       slope*=1.25;
       if(kind==6.){
@@ -179,7 +182,9 @@ const organicFragment=commonLight+`
       }
       if(kind==4.){
         vec3 vessel=texture2D(uFlow,st+.014*(grain.b-.5)+.005*(fold.rg-.5)).rgb;
-        vessel*=.66+.28*fold.b+.15*grain.b;
+        float veil=smoothstep(.19,.68,.69*fold.b+.31*grain.b);
+        vessel*=.59+.414*veil+.089*grain.b;
+        vessel=mix(vessel,.64*vessel,smoothstep(.13,.33,st.y)*(1.-smoothstep(.321,.46,st.y))*(.9-.62*veil));
         float a=vessel.r,ve=vessel.b;
         float pulse=1.+.055*pow(max(0.,sin(uPhase)),6.);
         float surround=vessel.g;
@@ -316,60 +321,98 @@ const organicFragment=commonLight+`
     slope*=1.-.38*loadLevel;
     albedo*=1.+(fold.b-.5)*.11+(grain.b-.5)*.044;
     mat3 tf=tangentFrame(n,world,texCoord);
-    vec3 normal=normalize(n+tf*vec3(slope*(.105+.07*(1.-smoothness)),0.));
+    // A nonuniform film is carried with each material coordinate. Only
+    // its reflected normal changes with small ripples in wet depressions.
+    float meniscus=smoothstep(.316,.76,.79*wetFinish.z+.398*wetFinish.y)*(1.-.74*wetFinish.x);
+    float lag=4.9*uv.x+3.67*uv.y+fold.b*3.31;
+    vec2 ripple=vec2(sin(1.74*uTime+lag+.18*sin(uPhase)),cos(2.56*uTime+.86*lag+grain.b))*.021*meniscus;
+    vec3 normal=normalize(n+tf*vec3(slope*(.061+.053*(1.-smoothness))+ripple,0.));
     float relief=albedo.g*.038+vascular*.022+wetFinish.x*.031+wetFinish.z*.0024;
     vec3 v1=dFdx(world),v2=dFdy(world);
     vec3 ax=cross(v2,n),ay=cross(n,v1);
     float det=dot(v1,ax);
-    normal=normalize(normal-sign(det)*(dFdx(relief)*ax+dFdy(relief)*ay)*.34/max(1.e-7,abs(det)));
+    normal=normalize(normal-sign(det)*(dFdx(relief)*ax+dFdy(relief)*ay)*.263/max(1.e-7,abs(det)));
     float raw=dot(n,L);
-    float nl=mix(raw,dot(normal,L),.29);
+    float nl=mix(raw,dot(normal,L),.211);
     float visibility=shade(kind==8.?8.2:3.7);
     if(kind==8.)visibility=.37+.63*visibility;
-    vec3 lit=mix(vec3(.196,.095,.069),vec3(1.),visibility);
+    vec3 lit=mix(vec3(.17,.071,.05),vec3(1.),visibility);
     float r=length(d)/uDist;
-    float distanceLight=1./(.052+r*r);
+    float distanceLight=1./(.051+r*r);
     float front=max(.0,dot(V,n));
     vec3 diffuse=max(vec3(0.),(nl+vec3(.41,.165,.106))/vec3(1.41,1.165,1.106));
     float contour=pow(1.-front,2.8);
-    vec3 scatter=vec3(.069,.025,.012)+vec3(.073,.018,.009)*contour;
+    vec3 scatter=vec3(.069,.021,.012)+vec3(.07,.018,.009)*contour;
     // Preserve neutral highlights while limiting the diffuse response.
     // Figure 2b (Kolbinger et al. 2026) was a visual reference for scene
     // averages. These coefficients are not calibrated tissue spectra.
     float fatty=(kind==1.||kind==4.||kind==6.)?1.:0.;
-    vec3 fieldTint=mix(vec3(.713,.592,1.013),vec3(.768,.712,1.249),fatty);
+    // Broad haemoglobin-rich and fatty areas respond differently to the lamp.
+    // Leave thin fibrin and glare close to neutral. No spectral calibration.
+    vec3 fieldTint=mix(vec3(.727,.529,.623),vec3(.842,.671,.83),fatty);
+    float nearBed=1.-smoothstep(.6,3.42,length((world-vec3(.9,-.55,1.06))*vec3(.72,.91,.71)));
+    float hyperaemia=(kind==2.?smoothstep(.04,.25,st.x):nearBed*.56)*(.28+.72*uState.x);
+    fieldTint*=mix(vec3(1.),vec3(1.09,.682,.801),hyperaemia*(1.-wetFinish.x*.7));
+    float filmDepth=sat(.33+.39*wetFinish.y+.45*wetFinish.z-.35*wetFinish.x);
+    fieldTint*=mix(vec3(1.),vec3(1.08,.979,.866),filmDepth);
     if(kind==8.)fieldTint=vec3(.897,.793,1.468);
     if(kind==7.)fieldTint=vec3(.93,.872,.952);
     float stain=(grain.b-.5)*.53+(fold.b-.5)*.88;
     vec3 rawColor=pow(max(albedo,vec3(.0001)),vec3(2.2));
     vec3 color=rawColor*(diffuse*lit*distanceLight+scatter)*ao*fieldTint;
-    color*=1.+vec3(.08,.197,.164)*stain;
+    color*=1.+vec3(.068,.147,.112)*stain;
+    // Scattered red light softens closely spaced creases. The clear wet
+    // component is applied afterwards, leaving narrow, isolated glints.
+    float smoothLayer=smoothstep(.024,.392,abs(1.-r));
+    float through=(.108+.241*smoothLayer+.169*fatty)*(1.-.83*vascular);
+    vec3 backscatter=mix(vec3(.332,.048,.041),vec3(.413,.126,.047),fatty);
+    color=mix(color,backscatter*ao*distanceLight,through*.733);
+    // Local indirect warm fill avoids a dry, binary transition at soft folds.
+    float under=1.-smoothstep(.14,.86,raw);
+    float indirect=(.13+.53*under)*(.42+.58*visibility);
+    color+=rawColor*ao*vec3(.104,.051,.031)*indirect;
+    color*=.928+.094*pow(max(.0,front),.83);
     // A second glancing lobe and a narrow wet coat reproduce the endoscope light.
     vec3 H=normalize(L+V);
     float nh=sat(dot(normal,H)), fres=.035+.22*pow(1.-sat(dot(normal,V)),4.);
-    float gloss=mix(161.,1530.,smoothness)*(.52+.53*grain.b+.44*wetFinish.z);
-    float spec=pow(nh,gloss)*gloss*.278+pow(nh,87.)*1.68;
+    float gloss=mix(312.,2170.,smoothness)*(.689+.313*grain.b+.358*wetFinish.z);
+    float spec=pow(nh,gloss)*gloss*.278+pow(nh,68.)*1.22;
     vec3 H2=normalize(H+vec3(.022,-.032,.0));
     // A long tail from the film of fluid on the serosal surface.
     float glossWidth=.067+.038*fold.b;
     float w2=glossWidth*glossWidth;
     float d2=1.+nh*nh*(w2-1.);
-    spec+=.218*w2/max(.000001,d2*d2);
+    spec+=.135*w2/max(.000001,d2*d2);
     spec+=pow(sat(dot(H2,normal)),gloss*1.9)*88.;
-    float sheen=spec*fres*smoothness*visibility*max(.0,nl)*distanceLight*1.64;
+    float sheen=spec*fres*smoothness*visibility*max(.0,nl)*distanceLight*1.35;
     // Very fine, isolated highlights remain visible when the main light is oblique.
     vec3 microN=normalize(normal+tf*vec3((texture2D(uRelief,uv*6.45).rg-.5)*.38,0.));
     float pearly=pow(sat(dot(microN,H)),2120.);
-    sheen+=pearly*(2.49+wetFinish.y*3.)*smoothness*distanceLight*visibility;
-    sheen*=.774+.914*wetFinish.z+.97*wetFinish.y;
+    sheen+=pearly*(1.93+wetFinish.y*2.89)*smoothness*distanceLight*visibility;
+    sheen*=.481+.723*wetFinish.z+.86*wetFinish.y;
     // A finite ring of illumination in the scope reflects off the moving fluid.
     vec3 oblique=normalize(normal+tf*vec3((grain.rg-.5)*.18,0.));
     vec3 glintAxis=reflect(-V,oblique);
     float ringAngle=length(glintAxis-L);
     float rimLight=exp(-sq((ringAngle-.131)/.049));
-    sheen+=rimLight*.941*smoothness*smoothness*visibility*distanceLight*(.33+.63*wetFinish.z+.92*wetFinish.y);
+    sheen+=rimLight*.534*smoothness*smoothness*visibility*distanceLight*(.33+.63*wetFinish.z+.92*wetFinish.y);
     sheen+=.317*pow(nh,41.)*visibility*fres*distanceLight*smoothness;
-    color+=vec3(1.,.972,.928)*sheen;
+    // A few coherent wet streaks in the local tangent plane interrupt the
+    // bright film. Projected scope-ring glints separate as the angle changes.
+    vec4 filmBands=texture2D(uDetail,vec2(uv.x*2.16,uv.y*5.7)+vec2(.39,-.16)+.089*fold.rg);
+    vec2 wisps=(filmBands.ag-.51)*vec2(.098,.146);
+    vec3 thickNormal=normalize(normal+tf*vec3(wisps,0.));
+    vec3 reflected=reflect(-V,thickNormal);
+    float wedge=dot(reflected-L,normalize(tf[0]+.55*tf[1]));
+    float arc=exp(-sq((length(reflected-L)-.089)/.038)-sq(wedge/.094));
+    float bead=smoothstep(.455,.695,filmBands.a*.65+filmBands.r*.35);
+    float pool=(.24+.93*filmDepth)*smoothstep(.19,.77,grain.b+.16*(filmBands.r-.5));
+    sheen+=arc*pool*(.52+.68*bead)*visibility*distanceLight;
+    float wetPatch=smoothstep(.38,.818,.38*filmDepth+.46*filmBands.a+.331*fold.b);
+    sheen*=.078+1.226*wetPatch*wetPatch;
+    sheen+=pow(max(.0,nh),3100.)*wetPatch*.63*distanceLight*visibility;
+    if(kind==2.)sheen*=.64+.395*wetFinish.y;
+    color+=vec3(1.,.976,.936)*sheen;
     color+=.018*contour*vec3(1.,.75,.55)*smoothness;
     float contact=1.-smoothstep(.063,.328,length(world-uContact.xyz));
     color=mix(color,color*vec3(1.142,1.393,1.517),contact*uContact.w);
@@ -420,7 +463,7 @@ vec3 diffused(sampler2D src,vec2 p,float z,vec2 axis){
  vec3 c=texture2D(src,p).rgb;
  vec3 r=vec3(0.);
  for(int i=0;i<3;i++){
-   float d=i==0?.015:(i==1?.044:.101);
+   float d=i==0?.018:(i==1?.061:.129);
    vec3 response=i==0?vec3(.223,.194,.158):i==1?vec3(.156,.087,.047):vec3(.096,.031,.008);
    vec2 offset=axis*(d/z);
    vec3 a=texture2D(src,p+offset).rgb,b=texture2D(src,p-offset).rgb;
@@ -510,14 +553,66 @@ function indirectLight(){
 }
 // Overscan leaves enough source pixels for the edge of the distorted lens.
 // Use the same factor for the projection, sampling, labels and hit tests.
+// Two 1-pixel targets keep the previous exposure and focus on the GPU.
+// Sampling broad areas rather than chasing an isolated glint reduces hunting
+// when a steel shaft crosses the center. No framebuffer readback or sensor data.
+const meterScene=new T.Scene
+let meterIndex=0,meterTime=-1
+const meterBuffers=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false}))
+const meter={prior:uni(emptyMap),current:uni(frameBuffer.texture),depths:uni(frameBuffer.depthTexture),nominal:uni(8),response:uni(new T.Vector2(1,1))}
+mesh(meterScene,new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+ uniforms:meter,depthWrite:false,depthTest:false,
+ vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`
+ uniform sampler2D prior,current,depths;
+ uniform vec2 response;
+ uniform float nominal;
+ void main(){
+   float luminance=0.,mass=0.,zeta=0.,focusWeight=0.,peaks=0.;
+   for(int i=0;i<9;++i)for(int j=0;j<9;++j){
+     vec2 xy=(vec2(float(i),float(j))-4.);
+     vec2 uv=.5+xy*.087;
+     vec3 c=texture2D(current,uv).rgb;
+     float l=dot(c,vec3(.213,.715,.072));
+     float z=17.6/(55.-texture2D(depths,uv).r*54.68);
+     float w=1./(1.+.18*dot(xy,xy));
+     float tissue=smoothstep(.03,.304,c.r-c.b);
+     luminance+=w*clamp(l,.083,.76);
+     mass+=w;
+     peaks+=w*smoothstep(.55,.945,l);
+     float f=w*w*(.21+.79*tissue);
+     zeta+=f*clamp(z/nominal-.89,-.19,.25);
+     focusWeight+=f;
+   }
+   float Y=luminance/mass;
+   float brightness=clamp(.5+(.399-Y)*2.48,.17,.85);
+   float depth=clamp(.5+(zeta/focusWeight-.041)*2.49,.08,.92);
+   vec3 prev=texture2D(prior,vec2(.5)).rgb;
+   vec3 now=vec3(brightness,depth,min(1.,peaks/mass*6.2));
+   gl_FragColor=vec4(mix(prev,now,vec3(response.x,response.y,response.x)),1.);
+ }`
+}))
+function scopeMeter(t,dt,d){
+ if(!inside){meterTime=-1;return}
+ let reset=meterTime<0||t<=meterTime||t-meterTime>700
+ meterTime=t
+ meter.prior.value=meterBuffers[meterIndex].texture
+ meter.response.value.set(reset?1:1.-Math.exp(-dt*5.9),reset?1:1.-Math.exp(-dt*3.52))
+ meter.nominal.value=d
+ meterIndex=1-meterIndex
+ renderer.setRenderTarget(meterBuffers[meterIndex])
+ renderer.render(meterScene,screenCam)
+ screenUniforms.exposureState.value=meterBuffers[meterIndex].texture
+}
 const scopeOverscan=.957
-const screenUniforms={scopeDirt:uni(lens.uDetail.value),occlusionState:uni(V()),nearSize:uni(new T.Vector2()),nearImage:uni(nearTarget.texture),transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
+const scopeApproach=amount=>1.135+.157*S(1.065,2.068,amount)
+const screenUniforms={exposureState:uni(emptyMap),scopeDirt:uni(lens.uDetail.value),occlusionState:uni(V()),nearSize:uni(new T.Vector2()),nearImage:uni(nearTarget.texture),transport:uni(null),diffuseLight:uni(0),colorImage:uni(frameBuffer.texture),depthImage:uni(frameBuffer.depthTexture),
   pixel:uni(new T.Vector2()),ratio:uni(1),focusZ:uni(10),lensMode:uni(1),clock:uni(0),quality:uni(1)}
 const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:false,depthTest:false,
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
  varying vec2 v;
- uniform sampler2D colorImage,depthImage,transport,nearImage,scopeDirt;
+ uniform sampler2D colorImage,depthImage,transport,nearImage,scopeDirt,exposureState;
  uniform vec3 occlusionState;
  uniform vec2 nearSize;
  uniform float diffuseLight;
@@ -592,6 +687,23 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
     vec3 value=mix(direct,scattered,smoothstep(.017,.853,film));
     return value+vec3(1.,.968,.914)*sparkle*film*(.51+.43*dot(haze,vec3(.32,.51,.17)));
  }
+ vec3 aperture(vec2 p,vec2 stepSize,vec3 center,float seed){
+    // A disk, sampled in display pixels. Keep film grain static within a frame.
+    // The old four diagonal taps produced double contours on the jaws.
+    float angle=seed*6.283185;
+    vec2 base=vec2(cos(angle),sin(angle));
+    vec3 color=center*1.39;
+    float den=1.39;
+    for(int i=0;i<12;i++){
+       float k=(float(i)+.39)/12.;
+       vec2 tap=base*sqrt(k)*stepSize;
+       float w=1.-k*.37;
+       color+=texture2D(colorImage,p+tap).rgb*w;
+       den+=w;
+       base=mat2(-.73737,.67549,-.67549,-.73737)*base;
+    }
+    return color/den;
+ }
  vec3 sampleLens(vec2 p,vec2 dt){
     vec3 c=texture2D(colorImage,p).rgb;
     vec3 sum=texture2D(colorImage,p+dt).rgb+texture2D(colorImage,p-dt).rgb;
@@ -604,30 +716,62 @@ const outputMaterial=new T.ShaderMaterial({uniforms:screenUniforms,depthWrite:fa
     float rad=dot(xy,xy);
     vec2 pos=.5+.5*xy*(1.+.045*lensMode*(rad-.78))*mix(1.,${scopeOverscan},lensMode);
     float z=depthAt(pos);
-    float blur=min(3.6,.086+max(abs(z-focusZ)/focusZ-.127,0.)*6.85);
-    float rim=smoothstep(.7,1.65,rad)*lensMode;
-    vec2 off=pixel*(.48+rim*.48+blur);
+    vec3 meterValue=mix(vec3(.5,.5,0.),texture2D(exposureState,vec2(.5)).rgb,lensMode);
+    float focus=focusZ*(1.+.315*(meterValue.g-.5));
+    float focalOffset=abs(z-focus)/max(.65*focus,z);
+    float blur=min(7.98,.191+max(focalOffset-.039,0.)*20.67);
+    float rim=smoothstep(.63,1.64,rad)*lensMode;
+    vec2 off=pixel*(.996+rim*1.598+blur)*clamp(.00124/pixel.y,.78,1.82);
     vec3 c=texture2D(colorImage,pos).rgb;
-    vec3 d=sampleLens(pos,off);
+    float seed=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+    vec3 d=lensMode>.5?aperture(pos,off,c,seed):sampleLens(pos,pixel*.88);
     vec3 glow=sampleLens(pos,pixel*3.3);
     vec3 scatterDiff=vec3(0.);
     if(diffuseLight>.5){
        vec3 filtered=diffused(transport,pos,z,vec2(0.,1.2071));
-       scatterDiff=(filtered-c)*vec3(.519,.356,.257);
+       scatterDiff=(filtered-c)*vec3(.673,.462,.396)*(1.-.653*smoothstep(.51,.871,c.g));
     }
-    c=mix(c,d,clamp(blur+.34,0.,1.));
+    c=mix(c,d,clamp(blur+.477,.0,1.));
     c+=scatterDiff;
-    c+=max(vec3(.0),glow-.668)*.31;
+    c+=max(vec3(.0),glow-.638)*.27;
     float ao=occlusion(pos,z)*mix(.49,1.,lensMode);
     c*=1.-vec3(.64,.79,.84)*ao;
     c.r=mix(c.r,texture2D(colorImage,pos+xy*pixel*.89).r,rim*.43);
     c.b=mix(c.b,texture2D(colorImage,pos-xy*pixel*.86).b,rim*.44);
     if(lensMode>.5&&occlusionState.x+occlusionState.y>.001)c=lensFilm(c,xy,pos);
     if(occlusionState.z>.001)c*=1.-smoothstep(.0,.86,occlusionState.z*(1.+rad*.77));
-    float fall=1.-.163*rad-.083*rad*rad;
+    if(lensMode>.5){
+       // Edge falloff, residual internal reflection and diffusion in depth.
+       // Keep the same optical axis for hit testing. Do not warp the mesh.
+       float h=clamp(.026+.127*rim+.147*smoothstep(.046,.349,focalOffset),.0,.37);
+       vec2 flareVec=vec2(.5)-pos;
+       vec3 aura=sampleLens(pos+flareVec*.015,vec2(.005/ratio,.003));
+       vec3 coat=texture2D(scopeDirt,xy*vec2(.29*ratio,.29)+vec2(.41,.63)).rgb;
+       float nearSide=1.-smoothstep(.626,.977,z/focus);
+       float haze=.053+.149*rim+.176*coat.r+.537*abs(z-focus)/focus;
+       vec3 scatter=mix(aura,vec3(.58,.19,.167),.58);
+       c=mix(c,glow,clamp(h+.023,0.,.197));
+       c=mix(c,scatter,min(.313,haze*.57));
+       float gain=1.+.435*(meterValue.r-.5);
+       float flood=meterValue.b*(.18+.59*rim);
+       c=mix(c,vec3(.782,.427,.359),flood*.148);
+       c*=gain;
+       c+=nearSide*vec3(.016,.025,.029);
+       c.b+=.014*coat.r;
+       c.r+=.012*coat.g;
+       c*=mix(vec3(.987,.967,1.016),vec3(1.047,1.029,.952),smoothstep(-.723,.781,xy.x+.391*xy.y));
+       float y=dot(c,vec3(.213,.715,.072));
+       float peak=smoothstep(.528,.781,y);
+       float under=1.-smoothstep(.07,.35,y);
+       float light=1.004-.067*dot(xy-vec2(.13,.12),xy-vec2(.13,.12));
+       vec3 response=mix(vec3(1.002,.977,.927),vec3(1.,1.,1.),peak);
+       c=c*response*light+vec3(.014,.016,.013)*under;
+       c+=vec3(.137,.139,.134)*peak;
+    }
+    float fall=1.-.158*rad-.077*rad*rad;
     float crop=1.-smoothstep(1.20,1.43,rad);
     c*=mix(1.-.12*rad,fall*crop,lensMode);
-    c=clamp((c-.43)*1.045+.43,.0,1.);
+    c=clamp((c-.43)*mix(1.045,.996,lensMode)+.43,.0,1.);
     c+=lensMode*vec3(.018,.012,.021)*(1.-smoothstep(.016,.267,c.g));
     float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy)+floor(clock*15.),vec2(.06711,.00584))));
     c+=.009*(grain-.5);
@@ -683,16 +827,20 @@ function render(t){
  lastFrameT=t
  const scale=inside?scopeOverscan:1
  if(cam.zoom!==scale){cam.zoom=scale;cam.updateProjectionMatrix()}
- const d=(inside?10.22:13)*max(1,1.18/(inside?max(.706,cam.aspect):cam.aspect))/(inside?zoom:1)
+ let d=(inside?10.22:13)*max(1,1.18/(inside?max(.706,cam.aspect):cam.aspect))/(inside?zoom:1)
  const at=V(0,inside?-.31:0,inside?1.1:0)
  if(inside&&typeof focusOffset!=='undefined')at.add(focusOffset)
  if(inside){
+   const plain=freeMotion||revision
+   const closeUp=plain?1:scopeApproach(zoom)
+   d=d/closeUp+scopePose(t*.001,dt,at)
    cam.position.set(d*sin(yaw)*cos(pitch),d*sin(pitch),d*cos(yaw)*cos(pitch)).add(at)
    cam.lookAt(at)
-   const theta=breathPhase(.001*t)
+   cam.rotateZ(scopeDrive.roll)
+   const theta=ventilationSignal(.001*t)
    followVentilation(t*.001)
-   body.position.y=.043*sin(theta)+.015*sin(theta*2)
-   body.position.z=.04*cos(theta)
+   body.position.y=.067*sin(theta)+.021*sin(theta*2-.49)
+   body.position.z=.074*cos(theta-.42)
    if(typeof driveSurgery==='function')driveSurgery(t*.001,dt)
  }else{
    cam.position.set(d*.388,-d*.52,d*.789);cam.lookAt(at)
@@ -744,6 +892,7 @@ function render(t){
  }
  transportLight()
  indirectLight()
+ scopeMeter(t,dt,d)
  renderer.setRenderTarget(null)
  renderer.render(outputScene,screenCam)
 }

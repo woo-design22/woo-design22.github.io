@@ -1,4 +1,4 @@
-@font-face{font-family:OR;src:url(LapInterface.woff2?v=2.4.0) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
+@font-face{font-family:OR;src:url(LapInterface.woff2?v=2.5.0) format("woff2");font-style:normal;font-weight:45 920;font-display:swap}
 :root{color-scheme:dark;--mint:#65e4c5;--dark:#070e13;--panel:#101c24;--line:#263740;--dim:#96abb7;--header:58px;--foot:33px;--pad:clamp(17px,1.63vw,31px);--mono:"Consolas",monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -556,3 +556,25 @@ body.wide-view:not(.latched) #widePrompt:not(:empty){display:block;padding:7px 1
 .visionReview summary{color:var(--mint);padding:12px 14px;font-weight:625;cursor:pointer}
 .visionReview p,.visionReview a{display:block;color:#cce3eb;margin:2px 14px 12px}
 .visionReview a{color:var(--mint);text-decoration:none}
+/* Keep the point fixed even if its text is moved inward at a viewport edge. */
+#pin{white-space:nowrap;--pin-offset:0px}
+#pin:after{left:calc(50% + var(--pin-offset))}
+#pin:before{left:calc(50% - 4px + var(--pin-offset))}
+#pin.below{transform:translate(-50%,23px)}
+#pin.below:after{top:-23px}
+#pin.below:before{top:-27px}
+
+
+.deviceBox{margin-block:15px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;background:#11272e;border:1px solid #34545d;border-radius:9px}
+.deviceBox label{display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:615;color:#e8f3f7;font-size:14px;padding:5px 0;min-height:34px}
+.deviceBox input{accent-color:var(--mint);width:18px;height:18px;cursor:pointer}
+.deviceBox #beginCheck{font-size:13px;padding:9px 12px;min-height:36px;margin-left:auto}
+#checkResult{font-size:13px;line-height:1.6;color:#b9d0d5;flex-basis:100%;word-break:keep-all;overflow-wrap:anywhere}
+#view #localMeter{position:absolute;z-index:6;left:12px;bottom:10px;border-radius:9px;color:#fafafa;background:#071921e8;padding:7px 8px 7px 12px;display:flex;align-items:center;gap:10px;border:1px solid #61817f8a;pointer-events:none;max-width:calc(100% - 24px)}
+#view #localMeter[hidden]{display:none}
+#view:has(#localMeter:not([hidden])) #tag{display:none}
+#localMeter b,#localMeter span{display:block;letter-spacing:-.01em;font-size:13px;font-weight:600;line-height:1.46;font-variant-numeric:tabular-nums}
+#localMeter b{color:var(--mint)}
+#localMeter #endCheck{pointer-events:auto;background:#132a33;min-width:38px;min-height:38px;width:38px;flex-shrink:0;padding:0}
+#endCheck svg{height:14px;width:14px}
+@media(max-width:440px){.deviceBox #beginCheck{margin-left:0}#view #localMeter{left:7px;bottom:7px;max-width:calc(100% - 14px);gap:5px;padding:5px 6px 5px 10px}#localMeter b,#localMeter span{font-size:12px}}

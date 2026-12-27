@@ -20,7 +20,7 @@ for(let i=0;i<=38;i++)for(let j=0;j<=38;j++){
 function anteriorWall(){
  if(!primarySheet||divided){areolar.visible=false;return}
  areolar.visible=true
- if(oldOpen===opening&&oldSheet===primarySheet&&abs(oldTent-lift)+abs(oldSwing-gripOffset)<.001)return
+ if(!wallPoseDue&&oldOpen===opening&&oldSheet===primarySheet&&abs(oldTent-lift)+abs(oldSwing-gripOffset)<.001)return
  oldOpen=opening;oldTent=lift;oldSheet=primarySheet;oldSwing=gripOffset
  const t=opening
  for(let m of leaves){
@@ -29,11 +29,11 @@ function anteriorWall(){
      const s=i/38,z=.093+.70*s
      const near=pickPoint(primarySheet,.039,z),rim=pickPoint(primarySheet,.001,z)
      let origin=V(-1.65+.189*sin(PI*s)+.091*s,-.844+1.436*s,1.287-.686*s)
-     let tip=V().copy(rim).lerp(near,.69)
+     let tip=V().copy(rim).lerp(near,.81+.131*sin(11.83*s))
      const edge=sqrt(max(0,1.-sq((s-.488)/.431)))
      for(let j=0;j<=19;j++){
         let u=j/19,k=i*20+j
-        const mid=.484+.047*sin(6.45*s)+.026*sin(12.95*s)
+        const mid=.484+.047*sin(6.45*s)+.026*sin(12.95*s)+.021*sin(25.72*s+.53)
         const shift=(sign<0?-mid:1.-mid)
         const h=mid+shift*(u+(1-u)*t*edge*.867)
         let kn=i*39+19+sign*j
@@ -42,6 +42,10 @@ function anteriorWall(){
         let y=mix(origin.y,tip.y,h)+bulge*(.064*f+.023*ripple)-.051*t*edge*(1-u)
         let height=mix(origin.z,tip.z,h)+bulge*(.121+.074*f+.037*ripple)
         height+=edge*(1-u)*(.077*t+.065*sin(t*PI))
+        const fiber=sin(19.6*s+.87*ripple+1.13*f+1.64*h)
+        height+=bulge*(.093*fiber+.022*sin(32.4*s+1.69*f))
+        x+=bulge*(.049*fiber+.097*ripple)
+        y+=bulge*.048*edge*ripple
         height-=.125*S(.59,1,s)+.168*(1-S(.05,.269,s))+.026
         surface.position.setXYZ(k,x,y,height)
         surface.uv.setXY(k,.434+.20*h+.018*f,.341+s*.247)

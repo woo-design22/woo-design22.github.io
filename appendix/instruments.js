@@ -37,8 +37,11 @@ const hardwareFragment=commonLight+`
                  .15*(texture2D(uSurround,where+spread).rgb+texture2D(uSurround,where-spread).rgb+
                  texture2D(uSurround,where+vec2(spread.x,-spread.y)).rgb+texture2D(uSurround,where-vec2(spread.x,-spread.y)).rgb);
      surface=pow(surface,vec3(2.2));
-     float w=1.-smoothstep(-.32,.58,r.z);
-     reflected=mix(reflected,surface*.76+vec3(.018,.023,.031),.83*w)+surface*.076;
+     float w=1.-smoothstep(-.097,.899,r.z);
+     float fluid=texture2D(uRelief,texCoord*vec2(1.43,4.06)+.08*grain.rg).b;
+     vec3 warmth=surface*(.39+.59*fluid)+vec3(.008,.009,.012);
+     reflected=mix(reflected,warmth,.147+.726*w)+surface*.055;
+     reflected=mix(reflected,warmth*.86,smoothstep(.524,.85,fluid+.29*g)*.38);
      reflected+=vec3(.12,.126,.132)*(1.-smoothstep(.008,.036,abs(key-.36)));
      reflected+=vec3(2.8,2.73,2.56)*pow(sat(dot(r,normalize(vec3(-.129,.061,1.)))),77.);
  }
@@ -46,8 +49,11 @@ const hardwareFragment=commonLight+`
    vec3 base=baseMetal*(.10+(.23+.77*direct)*nl*radial);
    vec3 c=mix(base,baseMetal*reflected*(.32+.68*direct),metallic);
    c+=(.10+.86*metallic)*spec*(1.+(1.-finish)*3.)*direct;
-   c+=vec3(.4,.51,.65)*fres*(.12+.185*metallic);
+   c+=vec3(.46,.409,.382)*fres*(.103+.18*metallic);
    c*=1.+(scratch-.55)*.114+g*.052;
+   float coat=texture2D(uRelief,texCoord*vec2(2.16,1.47)+.045*grain.rg).b;
+   float variation=.237+.83*smoothstep(.2,.85,coat+.17*g);
+   c*=mix(vec3(.768,.52,.49),vec3(.894,.895,.954),variation);
    gl_FragColor=vec4(film(c),opacity);
  }`
 function hardware(color,metallic=.82,finish=.28,opacity=1){

@@ -11,13 +11,13 @@ function clampScope(){
  focusOffset.z=0
 }
 function shiftScope(x,y){
- const z=(10.22*max(1,1.18/max(.706,cam.aspect))/zoom)*2*Math.tan(PI*.125)/max(2,canvas.clientHeight)
+ const z=((10.22/(freeMotion||revision?1:scopeApproach(zoom)))*max(1,1.18/max(.706,cam.aspect))/zoom)*2*Math.tan(PI*.125)/max(2,canvas.clientHeight)
  const h=V(-x*z,y*z,0).applyQuaternion(cam.quaternion)
  focusOffset.x+=h.x;focusOffset.y+=h.y;clampScope()
 }
 function scopeZoom(value,clientX=null,clientY=null){
  const before=zoom
- zoom=clamp(value,.78,2.03)
+ zoom=clamp(value,.78,2.46)
  if(clientX!=null&&clientY!=null){
     const r=canvas.getBoundingClientRect()
     const dx=clientX-r.x-.5*r.width,dy=clientY-r.y-.5*r.height

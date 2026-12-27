@@ -38,13 +38,13 @@ function magnify(d){
 function inform(reason,a){
  const feedback={
     apron:'장을 가린 노란 지방막의 아래쪽 가장자리를 잡아 보세요.',
-    obscured:'시야가 가렸습니다. 도구를 멈추고 렌즈를 확인하세요.',
-    collision:'두 기구가 서로 걸립니다. 위치를 바꾸거나 견인을 다시 잡으세요.',
+    obscured:'시야가 가려졌습니다. 기구를 멈추고 렌즈를 확인하세요.',
+    collision:'두 기구가 서로 걸립니다. 위치를 바꾸거나 집게로 잡은 곳을 옮기세요.',
     outside:'복강경 시야 안으로 기구를 옮기세요.',instrument:'이 단계에 맞는 기구를 다시 고르세요.',
     edge:'충수 벽을 피해 노란 간막의 오른쪽 가장자리를 잡으세요.',
-    vessel:'집게가 간막 혈관 위에 있습니다. 혈관이 없는 쪽으로 옮기세요.',
+    vessel:'집게 끝에 혈관이 걸립니다. 혈관을 따라가며 집게 위치를 다시 잡으세요.',
     angle:'봉합선이 비스듬합니다. 회전 버튼으로 맞추세요.',
-    offcenter:step===10?'간막의 혈관 다발이 중앙에 오도록 맞추세요.':'충수와 맹장이 만나는 경계를 다시 확인하세요.',
+    offcenter:step===10?'혈관 다발이 봉합기 중앙에 오도록 맞추세요.':'충수와 맹장이 만나는 경계를 다시 확인하세요.',
     tissue:(names[a?.n]||'다른 조직')+' 부위입니다. 경계를 다시 살피거나 단서를 확인하세요.'
  }
  if(feedback[reason])wrong(feedback[reason])
@@ -80,7 +80,7 @@ function startHold(e,a){
    $('tag').textContent='견인　·　아래로 당기고 초록 막대가 차면 놓으세요'
  }else if(drag.retrieve){
    approach(tool,a.q,angle,.001)
-   $('tag').textContent='회수백　·　화면 위쪽 ¼까지 끌어 올리세요'
+   $('tag').textContent='회수백　·　화면 위쪽 ¼ 지점까지 끌어올리세요'
  }else{
    approach(tool,a.plane||a.q,angle,.001)
    $('tag').textContent=tool===2?'봉합기 정렬 확인　·　손을 떼면 중지':'작동 중　·　손을 떼면 중지'
@@ -135,7 +135,7 @@ function engageSurface(e){
  if(!(step in needed))return
  if(scopeHaze()){
    logAction('obscured-contact',{cause:scopeAccess.haze})
-   say(scopeAccess.cleaning?'렌즈를 닦고 있습니다.':'시야가 불분명해 기구를 멈췄습니다. 렌즈를 확인하세요.')
+   say(scopeAccess.cleaning?'렌즈를 닦고 있습니다.':'시야가 흐려 기구를 멈췄습니다. 렌즈를 확인하세요.')
    return
  }
  if(activity)activity.touched++
@@ -266,7 +266,7 @@ canvas.onpointerup=e=>{
  if(!drag.retract&&!drag.retrieve)updateHold(performance.now())
  if(!drag)return
  if(drag.p>=1)finish()
- else{cancel();say('완료 전에 놓아 취소했습니다. 다시 시도하세요.')}
+ else{cancel();say('도중에 손을 떼서 멈췄습니다. 다시 시도하세요.')}
 }
 canvas.onpointercancel=cancel
 canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId||pendingTap?.id===e.pointerId)cancel()}
@@ -341,6 +341,68 @@ function monitor(t){
  trace('pleth',beat+.613,3,'#5ce0fa',(u,x)=>.566*pow(sin(PI*pow(u,.616)),2.47)*exp(-u*.61)+.126*bell((u-.675)/.124)+.019*sin(x*6))
  trace('capno',t*.00022,2,'#f5d473',anesthesia?(u)=>S(.098,.162,u)*(1.-S(.583,.636,u))*(.449+.137*u):null)
 }
+
+// Optional local measurement in the atlas. Do not collect identifiers or make
+// network requests. Times are visible animation frames, not GPU driver counters.
+let localTrial=null,lastTrial=null
+function graphicsMode(){
+ return typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext?'WebGL 2':'WebGL 1'
+}
+function refreshDeviceHelp(){
+ const safe=(revision&&!freeMotion)||step===0
+ $('calmView').checked=calmPreference()
+ $('beginCheck').hidden=!safe
+ $('beginCheck').disabled=!lightingReady
+ $('checkResult').textContent=lastTrial||(
+   safe?'3D 둘러보기에서 8초 동안 화면 속도와 터치를 확인합니다. 기록은 이 창에서만 볼 수 있습니다.':
+   '기기 점검은 첫 화면이나 ‘3D 둘러보기’에서 시작할 수 있습니다.')
+}
+function stopDeviceCheck(){
+ localTrial=null
+ $('localMeter').hidden=true
+}
+function startDeviceCheck(){
+ if(!lightingReady||!(step===0||revision&&!freeMotion))return
+ if($('info').open)closeDialog('info')
+ if(!revision)openAtlas()
+ if(!revision||!inside)return
+ localTrial={last:0,elapsed:0,n:0,next:0,usedTouch:false,usedMouse:false,wait:15,done:false,times:[]}
+ $('localMeter').hidden=false
+ $('liveRate').textContent='화면 속도 측정 준비 중'
+ $('liveTouch').textContent='장기를 한 곳 짚어 보세요.'
+}
+canvas.addEventListener('pointerdown',ev=>{
+ if(!localTrial||!ev.isTrusted)return
+ const name=ev.pointerType==='touch'?'터치':ev.pointerType==='pen'?'펜':'마우스'
+ if(name==='터치')localTrial.usedTouch=true
+ else localTrial.usedMouse=true
+ $('liveTouch').textContent=name+' 인식됨'
+ if(localTrial.done)lastTrial=$('liveRate').textContent+' · '+$('liveTouch').textContent
+},true)
+document.addEventListener('visibilitychange',()=>{if(localTrial)localTrial.last=0})
+function deviceTick(t){
+ let d=localTrial
+ if(!d)return
+ if(!inside||!revision||freeMotion){stopDeviceCheck();return}
+ if(d.done)return
+ if($('info').open||$('resetBox').open||document.hidden){d.last=0;return}
+ if(d.wait>0){d.wait--;d.last=t;return}
+ if(d.last&&t>d.last){d.elapsed+=t-d.last;d.n++;d.times.push(t-d.last)}
+ d.last=t
+ if(!d.elapsed||d.elapsed<d.next)return
+ d.next=d.elapsed+372
+ const fps=(d.n*1000/d.elapsed).toFixed(1)
+ if(d.elapsed<8000){
+    $('liveRate').textContent='점검 중　'+fps+' fps · '+Math.ceil(8-d.elapsed*.001)+'초 남음'
+    return
+ }
+ d.done=true
+ const ms=d.times.sort((a,b)=>a-b)[Math.floor(d.n*.95)]
+ $('liveRate').textContent=graphicsMode()+'　평균 '+fps+' fps'
+ if(!d.usedTouch&&!d.usedMouse)$('liveTouch').textContent='입력 대기 중 · 장기를 짚어 보세요.'
+ lastTrial=$('liveRate').textContent+' · '+$('liveTouch').textContent+' · 그리기 해상도 '+canvas.width+'×'+canvas.height+' · 프레임 간격 95백분위 '+ms.toFixed(1)+' ms'
+}
+
 function frame(t){
  if(graphicsPaused||document.hidden){requestAnimationFrame(frame);return}
  if(requestHover){hoverTool(requestHover);requestHover=null}
@@ -351,8 +413,10 @@ function frame(t){
  monitor(t)
  balance(t)
  render(t)
- updateLabels()
+ updateLabels(t)
  benchTick(t)
+ if(localTrial)deviceTick(t)
  requestAnimationFrame(frame)
 }
 start(0);requestAnimationFrame(frame)
+if(new URLSearchParams(location.search).get('check')==='1')Promise.all(prepared).then(()=>{if(step===0&&!revision)startDeviceCheck()})

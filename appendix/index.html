@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-build" content="lap-2.4.0">
+<meta name="game-build" content="lap-2.5.0">
 <meta name="theme-color" content="#080f15">
 <meta name="description" content="두 가상 증례의 기록을 읽고 실시간 3D 복강경 시야에서 기구를 움직여 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
 <title>응급수술실 | 복강경 충수절제술</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="suite.webp">
 
-<link rel="stylesheet" href="screen.css?v=2.4.0">
+<link rel="stylesheet" href="screen.css?v=2.5.0">
 </head>
 <body class="intro">
 <svg id="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -57,6 +57,10 @@
   <div id="pin" hidden></div>
   <div id="marker" hidden></div>
   <div id="bar"></div>
+  <div id="localMeter" hidden>
+   <div><b id="liveRate"></b><span id="liveTouch"></span></div>
+   <button id="endCheck" onclick="stopDeviceCheck()" aria-label="기기 점검 표시 닫기"><svg aria-hidden="true"><use href="#exitIcon"/></svg></button>
+  </div>
   <div id="loading">시야를 준비하고 있습니다</div>
   <div id="msg" role="status" aria-live="polite"></div>
   <div id="toolPicker" hidden onclick="if(event.target===this)picker(false)">
@@ -98,25 +102,30 @@
 <dialog id="resetBox">
  <div class="heading"><b>증례 선택</b><button aria-label="닫기" onclick="closeDialog('resetBox')"><svg><use href="#exitIcon"/></svg></button></div>
  <p>증례를 선택하면 현재 진행 기록이 초기화됩니다.</p>
- <button class="caseChoice" onclick="start(0)"><label>CASE 01</label><b>우하복부 통증</b><small>김민준 · 29세 남성</small><svg><use href="#chevron"/></svg></button>
+ <button class="caseChoice" onclick="start(0)"><label>CASE 01</label><b>오른쪽 아랫배 통증</b><small>김민준 · 29세 남성</small><svg><use href="#chevron"/></svg></button>
  <button class="caseChoice" onclick="start(1)"><label>CASE 02</label><b>발열과 복막 자극</b><small>이현우 · 42세 남성</small><svg><use href="#chevron"/></svg></button>
 </dialog>
 <dialog id="info">
  <div class="heading"><b>복강경 충수절제술</b><button aria-label="닫기" onclick="closeDialog('info')"><svg><use href="#exitIcon"/></svg></button></div>
  <div id="brief"><strong>지금 할 일</strong><span id="briefTask"></span></div>
- <p>흔히 ‘맹장 수술’이라고 부르는 수술입니다. 이 게임에서는 맹장에 붙은 가느다란 충수를 찾아 제거하고 환자의 회복을 살핍니다. 처음에는 환자의 증상과 CT 판독을 보고 진단을 고르세요. 잘못 골라도 다시 판단할 수 있습니다.</p>
+ <div class="deviceBox">
+ <label><input type="checkbox" id="calmView" onchange="setCalmView(this.checked)">화면 흔들림 줄이기</label>
+ <button id="beginCheck" onclick="startDeviceCheck()">이 기기에서 점검</button>
+ <small id="checkResult"></small>
+ </div>
+ <p>흔히 ‘맹장 수술’이라고 부르는 수술입니다. 이 게임에서는 맹장 끝에 붙은 가느다란 충수를 찾아 제거하고 환자가 회복하는 과정을 살핍니다. 처음에는 환자의 증상과 CT 판독을 보고 진단을 고르세요. 잘못 골라도 다시 판단할 수 있습니다.</p>
  <dl>
-  <dt class="touchHelp">휴대폰</dt><dd class="touchHelp">시야 오른쪽 위의 확대 버튼으로 수술 화면을 넓힐 수 있습니다. 하단의 ‘기구’를 눌러 도구를 바꾸고, ‘시야’를 선택한 뒤 한 손가락으로 돌려 보세요. 두 손가락을 벌리면 확대되고 함께 움직이면 시야 중심이 옮겨집니다.</dd>
-  <dt>시야 확보</dt><dd>카메라를 움직여도 같은 자리에 얼룩이 보이면 ‘렌즈 닦기’를 누르세요. 장을 덮은 노란 지방막은 큰그물입니다. 무손상 집게로 늘어진 아래쪽을 잡고 위로 끌어 올려 보세요. 시야가 열리면 손을 놓습니다.</dd>
+  <dt class="touchHelp">휴대폰</dt><dd class="touchHelp">수술 화면을 넓히려면 오른쪽 위의 확대 버튼을 누르세요. 하단의 ‘기구’를 눌러 도구를 바꾸고, ‘시야’를 선택한 뒤 한 손가락으로 돌려 보세요. 두 손가락을 벌리면 확대되고 함께 움직이면 시야 중심이 옮겨집니다.</dd>
+  <dt>시야 확보</dt><dd>카메라를 움직여도 같은 자리에 얼룩이 보이면 ‘렌즈 닦기’를 누르세요. 장을 덮은 노란 지방막은 큰그물입니다. 무손상 집게로 늘어진 아래쪽을 잡고 위로 끌어올리세요. ‘시야 확보’가 뜨면 손을 놓으세요.</dd>
   <dt>시야 이동</dt><dd>오른쪽 버튼으로 드래그하면 회전합니다. Shift를 누른 채 드래그하면 중심이 옮겨집니다. 마우스 휠이나 두 손가락으로 확대하세요. 터치로 회전할 때는 ‘시야’를 먼저 누릅니다. 시야 오른쪽 위의 확대 아이콘이나 F로 넓게 볼 수 있습니다.</dd>
-  <dt>기구 선택</dt><dd>기구 그림이나 숫자 1~7을 누릅니다. 왼쪽 버튼이나 터치로 잡고, 아래로 견인하거나 위로 회수합니다.</dd>
-  <dt>봉합기</dt><dd>회전 버튼 또는 Q와 E로 각도를 바꿉니다. 위치를 맞춰 길게 누르면 조직을 문 채 멈춥니다. 화면을 드래그해 양끝을 확인한 뒤 ‘다시 열기’나 ‘봉합·절단’을 누르세요.</dd>
+  <dt>기구 선택</dt><dd>기구 그림이나 숫자 1~7을 누릅니다. 마우스 왼쪽 버튼이나 손가락으로 누른 채 아래로 당기거나 위로 끌어올리세요.</dd>
+  <dt>봉합기</dt><dd>회전 버튼 또는 Q와 E로 각도를 바꿉니다. 위치를 맞춰 길게 누르면 조직을 문 채 멈춥니다. 화면을 돌려 봉합기 양끝과 사이에 물린 조직을 확인한 뒤 ‘다시 열기’나 ‘봉합·절단’을 누르세요.</dd>
   <dt>직접 판단</dt><dd>절제 전 수술 소견을 기록할 때 충수 끝 쪽의 벽과 그 아래 공간을 따로 짚습니다. 두 곳을 확인하면 선택지가 열립니다.</dd>
   <dt>포트 조작</dt><dd>첫 화면에서 ‘조직 반응 실험’과 ‘포트 조작’을 누릅니다. 손잡이를 움직이면 집게 끝이 반대 방향으로 움직입니다. 휠이나 W·S로 전진과 후진, Q·E로 회전, G로 잡기와 놓기를 조절합니다. 터치에서는 시야 아래 버튼을 쓰세요.</dd>
   <dt>막힐 때</dt><dd>‘단서’를 누르면 설명과 함께 목표 지점이 표시됩니다. ‘정면’ 또는 R로 시야를 초기화합니다.</dd>
  </dl>
- <p>위치와 장력을 단순화했고 증례 진행 중에는 기구 깊이를 자동으로 맞춥니다. 마취와 진입, 조직 박리, 지혈과 회복의 일부는 생략했습니다. 화면 수치와 판정은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
- <a href="evidence.html#vision" target="_blank" rel="noopener">시야와 해부 구조 비교 ↗</a>　 <a href="evidence.html" target="_blank" rel="noopener">단계별 의학 근거와 한계 ↗</a>
+ <p>장기의 위치와 조직에 걸리는 힘을 단순화했습니다. 증례를 진행할 때는 기구가 들어가는 깊이를 자동으로 맞춥니다. 마취와 진입, 조직 박리, 지혈과 회복의 일부는 생략했습니다. 화면 수치와 판정은 게임용이며 전문의 검증을 거치지 않았습니다.</p>
+ <a href="evidence.html#vision" target="_blank" rel="noopener">시야와 해부 구조 ↗</a>　 <a href="evidence.html#video" target="_blank" rel="noopener">영상 비교 ↗</a>　 <a href="evidence.html" target="_blank" rel="noopener">단계별 의학 근거와 한계 ↗</a>
  <div class="done"><button class="on" onclick="closeDialog('info')">돌아가기</button></div>
 </dialog>
 <div id="startupNotice" hidden role="alert">
@@ -140,8 +149,8 @@ window.addEventListener('error',e=>{
  else if(e.target===window&&!document.body.classList.contains('is-ready'))displayIssue('게임을 시작하지 못했습니다. 최신 버전의 브라우저에서 다시 열어 주세요.')
 },true)
 </script>
-<script src="three.min.js?v=2.4.0"></script><script src="maps.js?v=2.4.0"></script><script src="serosa.js?v=2.4.0"></script><script src="optic.js?v=2.4.0"></script><script src="scene.js?v=2.4.0"></script>
-<script src="elastic.js?v=2.4.0"></script><script src="physiology.js?v=2.4.0"></script><script src="instruments.js?v=2.4.0"></script><script src="plane.js?v=2.4.0"></script><script src="kinematics.js?v=2.4.0"></script><script src="surgery-motion.js?v=2.4.0"></script><script src="theatre.js?v=2.4.0"></script>
-<script src="scope.js?v=2.4.0"></script><script src="tactile.js?v=2.4.0"></script><script src="practice.js?v=2.4.0"></script><script src="game.js?v=2.4.0"></script><script src="exposure.js?v=2.4.0"></script><script src="input.js?v=2.4.0"></script>
+<script src="three.min.js?v=2.5.0"></script><script src="maps.js?v=2.5.0"></script><script src="serosa.js?v=2.5.0"></script><script src="optic.js?v=2.5.0"></script><script src="scene.js?v=2.5.0"></script>
+<script src="elastic.js?v=2.5.0"></script><script src="physiology.js?v=2.5.0"></script><script src="instruments.js?v=2.5.0"></script><script src="plane.js?v=2.5.0"></script><script src="kinematics.js?v=2.5.0"></script><script src="surgery-motion.js?v=2.5.0"></script><script src="theatre.js?v=2.5.0"></script>
+<script src="scope.js?v=2.5.0"></script><script src="tactile.js?v=2.5.0"></script><script src="practice.js?v=2.5.0"></script><script src="game.js?v=2.5.0"></script><script src="exposure.js?v=2.5.0"></script><script src="input.js?v=2.5.0"></script>
 </body>
 </html>

@@ -43,7 +43,7 @@ function beginRecord(){
 }
 function exportRecord(){
  const result={
-   format:'lap-case/2',build:'2.4',scenario:variant+1,mode:independent?'직접 판단':'안내',
+   format:'lap-case/2',build:'2.5',scenario:variant+1,mode:independent?'직접 판단':'안내',
    disclaimer:'가상의 게임 기록입니다. 거리는 모형 좌표이고 시간은 게임 경과 초입니다. 진료와 숙련도 평가에 쓸 수 없습니다.',
    seconds:+(elapsed*.001).toFixed(1),hints:hintCount,retries:errors,stages:reviews,events:sessionData
  }
@@ -65,7 +65,7 @@ function configurePractice(){
  }else $('plan').hidden=true
  if(!revision&&step!==22&&activity?.s!==step)beginActivity()
  if(step===22&&!revision){
-    $('actions').insertAdjacentHTML('afterbegin','<div class="outcome"><span>단서 '+hintCount+'회</span><span>재견인 '+sessionData.filter(m=>m.type==='regrip').length+'회</span><span>압착 해제 '+sessionData.filter(m=>m.type==='reopen').length+'회</span></div>')
+    $('actions').insertAdjacentHTML('afterbegin','<div class="outcome"><span>단서 '+hintCount+'회</span><span>다시 잡기 '+sessionData.filter(m=>m.type==='regrip').length+'회</span><span>다시 열기 '+sessionData.filter(m=>m.type==='reopen').length+'회</span></div>')
     decisionReview()
     visionReview()
     btn('actions','조작 기록 저장 · JSON',exportRecord)
@@ -77,21 +77,21 @@ function configurePractice(){
  }
  if([10,13].includes(step)&&!independent){
     $('prompt').textContent=step===10?
-      '자동봉합기를 돌려 혈관 다발을 가로지르도록 맞추세요. 길게 눌러 조직을 문 뒤 양끝을 확인하고 절단 여부를 결정하세요.':
-      '자동봉합기를 충수의 긴 축과 직각으로 맞추세요. 기저부를 길게 누른 뒤 주변 장까지 물렸는지 확인하세요.'
+      '자동봉합기를 돌려 혈관 다발을 가로지르도록 맞추세요. 간막 중앙을 길게 눌러 봉합기를 닫은 뒤 위치를 확인하세요.':
+      '자동봉합기를 충수의 긴 축과 직각으로 맞추세요. 기저부를 길게 눌러 봉합기를 닫고 주변 장이 함께 물리지 않았는지 살펴보세요.'
  }
  if(!independent)return
  const data={
-  4:['회맹부 탐색','기복과 포트 삽입을 마쳤습니다. 오른쪽 아랫배를 확인합니다.','소장에서 대장으로 이어지는 마지막 소장 구간을 확인하세요.'],
+  4:['회맹부 탐색','큰그물 아래 장이 드러났습니다. 오른쪽 아랫배를 살펴보세요.','대장과 이어지는 소장의 끝부분을 찾으세요.'],
   5:['해부학적 기준점','소장을 따라가 대장과 만나는 부위를 찾았습니다.','결장띠가 보이는 대장의 시작 부분을 확인하세요.'],
-  6:['기저부 확인','맹장의 표면과 장의 주행을 확인했습니다.','절제할 구조가 어디에서 시작하는지 짚으세요.'],
+  6:['기저부 확인','맹장의 표면과 장이 이어지는 방향을 확인했습니다.','절제할 구조가 어디에서 시작하는지 짚으세요.'],
   8:['시야 확보','충수 끝 쪽에 액체가 고여 있습니다.','오염 부위를 확인하고 시야를 확보하세요.'],
   9:['수술 시야 확보','충수가 붓고 벽이 약해져 있습니다.','주변 혈관과 장기를 보호하면서 간막을 노출하세요.'],
-  9.5:['기저부 노출','충수와 간막이 연결돼 있습니다.','혈관이 보이지 않는 부위를 찾아 두 구조 사이에 공간을 확보하세요.'],
+  9.5:['기저부 노출','충수와 간막이 연결돼 있습니다.','주변 장과 혈관의 위치를 확인하고 두 구조 사이에 공간을 확보하세요.'],
   10:['간막 처리','보조자가 견인을 유지하고 있습니다.','충수로 향하는 혈관을 확인하고 간막을 분리하세요.'],
-  12:['국소 출혈','시야가 확보됐고 출혈점은 한 곳입니다.','출혈점을 확인하고 지혈하세요.'],
-  13:['기저부 처리','기저부에 심한 괴사나 천공 소견은 없습니다.','주변 장을 확인하고 충수를 분리하세요.'],
-  14:['검체 처리','절제된 충수가 보조 집게에 고정돼 있습니다.','복벽과 접촉하지 않게 검체를 회수하세요.'],
+  12:['국소 출혈','간막의 한 곳에서 출혈이 보입니다.','출혈점을 확인하고 지혈하세요.'],
+  13:['충수 기저부 분리','기저부에 심한 괴사나 천공 소견은 없습니다.','주변 장과의 경계를 확인하고 충수를 분리하세요.'],
+  14:['검체 회수','절제된 충수가 보조 집게에 고정돼 있습니다.','복벽과 접촉하지 않게 검체를 회수하세요.'],
   15:['최종 점검','기복압을 낮춘 상태를 가정합니다. 확인한 부위 '+inspected.size+' / 2','출혈이나 벌어짐이 있는지 두 군데를 확인하세요.']
  }
  if(data[step]){
@@ -112,7 +112,7 @@ function allowJaw(yes){
    $('releaseJaw').textContent='다시 열기'
    $('fireJaw').textContent='봉합·절단'
    $('jawText').textContent='압착 유지'
-   $('tag').textContent='시야를 돌려 봉합기 양끝을 확인하세요'
+   $('tag').textContent='봉합기 양끝과 그 사이에 물린 조직을 확인하세요'
  }
 }
 function latchJaw(){
@@ -131,7 +131,7 @@ function reopen(reset=false){
  lockedJaw=null;allowJaw(false);pressDepth=0
  if(drag)drag=null
  resetGrip();poseTissue(true)
- if(!reset){rotate(0);say('봉합기를 열었습니다. 위치를 다시 맞출 수 있습니다.',true,2100)}
+ if(!reset){rotate(0);say('봉합기를 열었습니다. 위치를 다시 맞추세요.',true,2100)}
 }
 function fire(){
  const jaw=lockedJaw
@@ -139,7 +139,7 @@ function fire(){
  const sight=jawSight(jaw)
  if(sight){
    logAction('lost-view',{reason:sight})
-   say(sight==='outside'?'봉합기 끝이 화면을 벗어났습니다. 정면으로 돌아가거나 시야를 넓히세요.':'다른 조직이 봉합기 끝을 가리고 있습니다. 시야를 바꿔 다시 확인하세요.')
+   say(sight==='outside'?'봉합기 일부가 화면을 벗어났습니다. 정면으로 돌아가거나 시야를 넓히세요.':'다른 조직이 봉합기를 가립니다. 시야를 돌려 봉합기 전체가 보이게 하세요.')
    return
  }
  const obstacle=checkVolume(jaw.plane,jaw.angle,jaw.phase)
@@ -171,9 +171,23 @@ function serviceJaw(t){
 }
 // Touch browsers can suppress a synthetic click immediately after a camera
 // drag. Only accept a deliberate down/up pair entirely on the same button.
+// Reopening immediately hides the bar. Some browsers then dispatch the
+// compatibility click to the control newly revealed beneath that same tap.
+// Consume only the tail of that gesture. A new pointer or keyboard action works.
+let jawTap=null
+window.addEventListener('pointerdown',()=>{jawTap=null},true)
+window.addEventListener('click',e=>{
+ const t=jawTap
+ if(!t||!e.detail||performance.now()-t.at>640)return
+ if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>22)return
+ jawTap=null;e.preventDefault();e.stopImmediatePropagation()
+},true)
 for(const id of ['fireJaw','releaseJaw']){
  const el=$(id)
- let pending=null,lastTouch=-Infinity
+ let pending=null
+ el.addEventListener('touchend',e=>{
+    if(jawTap&&e.cancelable&&!e.touches.length)e.preventDefault()
+ },{passive:false})
  el.addEventListener('pointerdown',e=>{
    if(e.pointerType==='touch'&&e.isPrimary&&!el.disabled)
       pending={id:e.pointerId,x:e.clientX,y:e.clientY}
@@ -183,12 +197,11 @@ for(const id of ['fireJaw','releaseJaw']){
    const down=pending;pending=null
    if(!down||e.pointerId!==down.id||!e.isPrimary||el.disabled)return
    const r=el.getBoundingClientRect(),x=e.clientX,y=e.clientY
-   lastTouch=performance.now()
+   jawTap={x,y,at:performance.now()}
    if(x<r.left||x>r.right||y<r.top||y>r.bottom||Math.hypot(x-down.x,y-down.y)>11)return
    if(id==='fireJaw')fire()
    else reopen()
  })
- el.addEventListener('click',e=>{if(e.detail&&performance.now()-lastTouch<610){e.preventDefault();e.stopImmediatePropagation()}},true)
 }
 
 // In the unprompted route, the player records anatomical observations
@@ -201,22 +214,22 @@ function evidenceSite(zone){
 function surveyGuide(){
  if(!independent||step!==7||revision)return
  let missing=seenField.has('wall')?'space':'wall'
- if(seenField.size===2){say('기록한 두 소견을 종합해 육안 소견을 고르세요.',true);return}
+ if(seenField.size===2){say('두 곳에서 확인한 내용을 바탕으로 수술 기록을 고르세요.',true);return}
  hintCount++;logAction('hint',{site:missing})
  assist=true
  mode(false);homeCamera()
  zoom=1.45;yaw=0;pitch=-.073;focusOffset.set(1.34,-.48,0)
  marker=evidenceSite(missing);$('marker').hidden=false
- say(missing==='wall'?'충수 끝 쪽에서 벽의 연속성을 살펴보세요.':'충수 바로 아래에 고인 액체가 있는지 살펴보세요.',true)
+ say(missing==='wall'?'충수 끝 쪽에 벽이 끊긴 곳이 있는지 살펴보세요.':'충수 바로 아래에 고인 액체가 있는지 살펴보세요.',true)
 }
 function surveyPanel(){
  const a=seenField.has('wall'),b=seenField.has('space')
  $('title').textContent='절제 전 육안 소견'
- $('chart').textContent=(a?'✓　충수 끝의 벽　'+(variant?'국소 결손이 보입니다.':'화면에서 벽이 이어져 보입니다.'):'○　충수 끝의 벽')+'\n'+
- (b?'✓　주변 공간　'+(variant?'탁한 액체가 보입니다.':'이 시야에 뚜렷한 액체 저류가 없습니다.'):'○　주변 공간')
+ $('chart').textContent=(a?'✓　충수 끝의 벽　'+(variant?'국소 결손이 보입니다.':'뚜렷하게 끊긴 곳이 없습니다.'):'○　충수 끝의 벽')+'\n'+
+ (b?'✓　주변 공간　'+(variant?'탁한 액체가 보입니다.':'고인 액체가 보이지 않습니다.'):'○　주변 공간')
  const ready=a&&b
  displayTask()
- $('prompt').textContent=ready?'관찰한 범위에서 수술 기록에 남길 소견을 고르세요.':'충수 끝 쪽의 벽과 그 아래 공간을 각각 짚으세요. 벽이 끊겨 보이거나 액체가 고여 있으면 그곳을 짚습니다.'
+ $('prompt').textContent=ready?'관찰한 범위에서 수술 기록에 남길 소견을 고르세요.':'충수 끝 쪽의 벽과 그 아래 공간을 각각 짚으세요. 벽이 끊겼거나 액체가 고인 곳이 보이면 그곳을 짚으세요.'
  $('tag').textContent=ready?'두 곳 확인　·　소견을 선택하세요':'관찰한 부위　'+seenField.size+' / 2'
  for(let b of $('actions').querySelectorAll('button'))b.disabled=!ready
 }
@@ -250,10 +263,10 @@ function decisionReasons(n,v){
    11:['operation','간막 절단 후 새 출혈이 보였습니다. 지혈 전에는 다음 절제 단계를 보류했습니다.'],
    16:['operation','두 절단선에 출혈이 없고 남아 있는 오염이나 배액할 농양도 보이지 않았습니다.'],
    17:['safe','사용 후 7장과 미사용 2장을 더하면 9장입니다. 빠진 한 장의 위치를 확인한 뒤 계수를 맞췄습니다.'],
-   18:['operation','이 증례의 12 mm 배꼽 포트에는 근막 결손이 남았습니다. 해당 권고의 근거에는 한계가 있습니다.'],
+   18:['operation','지름 12 mm의 배꼽 포트 자리에 근막 결손이 남았습니다. 이 부위를 봉합하라는 권고를 뒷받침하는 근거는 제한적입니다.'],
    19:['safe','검체 라벨에는 환자 번호가 없었습니다. 수술명만으로 환자를 구별할 수 없습니다.'],
-   20:['after',v?'국소 천공이 있었고 감염원을 제거한 것으로 가정했습니다. 치료 기간은 환자의 반응과 함께 재평가합니다.':'천공과 잔여 감염원이 없고 다른 감염 적응증도 없는 증례입니다.'],
-   21:['after',v?'재발열, 우하복부 통증 악화와 맥박 상승이 있었습니다. 원인을 더 평가해야 하며 농양으로 확진되지는 않았습니다.':'식사와 보행이 가능했고 열이 없었습니다. 퇴원한 뒤에도 악화 신호와 병리 결과를 확인할 계획이 필요합니다.']
+   20:['after',v?'국소 천공이 있었고 감염원을 제거한 것으로 가정했습니다. 치료 기간은 환자의 반응과 함께 재평가합니다.':'천공은 없었고 감염원은 제거했습니다. 항생제가 필요한 다른 감염도 없었습니다.'],
+   21:['after',v?'열이 다시 나고 오른쪽 아랫배가 더 아파졌으며 맥박도 빨라졌습니다. 추가 검사가 필요합니다. 아직 농양으로 확진된 상태는 아닙니다.':'식사와 보행이 가능했고 열이 없었습니다. 퇴원한 뒤에도 악화 신호와 병리 결과를 확인할 계획이 필요합니다.']
  }
  return notes[n]
 }

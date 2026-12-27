@@ -90,7 +90,7 @@ const serosalDetailGLSL=`
        wisps=(.17+.65*load)*distal*web*smoothstep(.369,.57,mottled);
        clearFluid=.18+load*.54;
        col*=vec3(1.01,1.,1.03);
-       col=mix(col,vec3(.61,.168,.172),smoothstep(.541,.667,blush)*distal*.59);
+       col=mix(col,vec3(.592,.149,.138),smoothstep(.491,.664,blush)*distal*.659);
        col=mix(col,mix(vec3(.263,.131,.161),vec3(.509,.358,.256),d.r),
                  sat(fragile*(.63+.26*grain.b+.28*rim)));
        dull=fragile;
@@ -113,13 +113,13 @@ const serosalDetailGLSL=`
        float depthColour=smoothstep(.24,.69,blush);
        float veil=(1.-smoothstep(.19,.58,mottled))*(1.-min(1.,vascular));
        if(isFat>.5){
-          col*=mix(vec3(.843,.735,.726),vec3(1.067,1.049,.994),depthColour);
-          col=mix(col,vec3(.957,.773,.689),.52*web);
+          col*=mix(vec3(.861,.721,.678),vec3(1.071,1.068,.963),depthColour);
+          col=mix(col,vec3(.954,.776,.641),.39*web);
           col=mix(col,vec3(.64,.25,.187),heat*(.324+.27*web));
        }else{
-          col*=mix(vec3(.831,.653,.704),vec3(1.094,1.068,1.128),depthColour);
+          col*=mix(vec3(.859,.713,.749),vec3(1.061,1.036,1.056),depthColour);
           col=mix(col,vec3(.587,.191,.247),smoothstep(.53,.71,d.r)*.36);
-          col=mix(col,vec3(.925,.761,.677),veil*.29);
+          col=mix(col,vec3(.935,.744,.636),veil*.223);
           col=mix(col,vec3(.579,.144,.133),sat(heat*(.173+.62*blush)));
           col=mix(col,vec3(.894,.651,.55),band*.37);
        }
@@ -132,11 +132,21 @@ const serosalDetailGLSL=`
     }
     // Localized, dark puncta fade into the membrane rather than sitting on top.
     float petechia=sat((.084+heat*.621+fragile*.39)*pinpoints*1.88);
-    col=mix(col,vec3(.355,.056,.083),petechia*.81);
+    col=mix(col,vec3(.355,.056,.083),petechia*.84);
+    // Local discoloration follows swollen tissue and spares the wall defect.
+    float wash=smoothstep(.34,.712,d.a*.42+.312*f.r+.333*fold.b);
+    float stainCover=(.01+.264*heat+.173*fragile)*(1.-rim)*wash;
+    col=mix(col,mix(vec3(.532,.093,.123),vec3(.654,.273,.158),f.r),stainCover);
     float irregular=clamp(.38*f.g+.17*d.g+.26*d.a+.48*f.a,0.,1.);
     float deposit=sat((pulp*(.56+.55*irregular)+wisps*.719)*(1.-.95*rim));
     vec3 fibrin=mix(vec3(.691,.508,.292),vec3(1.023,.955,.791),clamp(irregular+.048,0.,1.));
-    col=mix(col,fibrin,deposit*.935);
+    float fringe=web*smoothstep(.39,.69,mottled)*(.115+.138*heat);
+    col=mix(col,fibrin,deposit*.903+fringe*(1.-deposit));
+    // Pooling in the lower side of a compressed fold. Coordinates are
+    // material-bound, so a retracted wall transports its own discoloration.
+    float ecchymosis=smoothstep(.43,.732,.38*d.a+.38*f.r+.36*grain.b);
+    float blushStrength=heat*.46+.08*vascular+.26*fragile;
+    col=mix(col,vec3(.444,.132,.111),sat(blushStrength*ecchymosis)*(1.-deposit*.91));
     float wet=smoothstep(.353,.694,d.r*.54+d.a*.46);
     coat=clamp(coat*(.77+.36*wet)+.32*clearFluid-.52*deposit-.235*dull,.19,1.);
     slope+=vec2(d.a-.5,f.a-.5)*(.143+.94*deposit+.125*heat);

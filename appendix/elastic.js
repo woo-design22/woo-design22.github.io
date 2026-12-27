@@ -8,14 +8,38 @@ const elasticStep=1/120
 let model=null, freeMotion=false, localGrip=null
 const movingLoops=[]
 const labPull=V()
-// Bounded relative response for crossed fibres on the tubular cage.
-// Deptula et al. (2024) motivate trend directions only. These quantities
-// are neither tissue moduli nor measurements from the two fictional cases.
+// Dimensionless strain-dependent multipliers for the crossed tube constraints.
+// Deptula et al., Biomedicines 2024, Fig 3b,c and 4a,b. The three reference
+// curves use group means G'(0) and approximate graph readings at 20% and 40%.
+// Neither the membrane nor the force transmitted through a clinical handle was
+// measured this way. The two fictional cases interpolate these proxies.
+const wallCurves=[
+ [1136,1.35,2.98,.104,1.09],
+ [666,1.96,4.55,.082,.97],
+ [642,2.33,4.78,.043,.86]
+].map(([g,r20,r40,half,power])=>{
+ const exponent=Math.log2((r40-1)/(r20-1))
+ const table=new Float32Array(81*111)
+ for(let j=0;j<=80;j++){
+   const ratio=(1+(r40-1)*Math.pow(j/80,exponent))*g/1136
+   const s0=mix(half,.063,j/80),a=mix(power,.82,j/80)
+   const reference=1+Math.pow(.01/s0,a)
+   for(let i=0;i<=110;i++)table[j*111+i]=ratio*reference/(1+Math.pow((i/200)/s0,a))
+ }
+ return table
+})
+function wallCurveAt(table,k,f,h){
+ const a=table[k]+(table[k+1]-table[k])*h
+ const b=table[k+111]+(table[k+112]-table[k+111])*h
+ return a+(b-a)*f
+}
 function wallResponse(zone,compression,shear){
- const z=sat(zone),c=clamp(compression,0,.41),s=clamp(abs(shear),0,.55)
- const stiffening=1.+(1.96+.97*z)*c+(3.31+1.24*z)*c*c
- const sliding=1.+(.33+.78*z)*s/(.139+s)/(1.+4.75*c)
- return stiffening/((1.+.39*z)*sliding)
+ const idx=sat(zone)*2,lo=idx<1?0:1
+ const c=clamp(compression*200,0,80),u=clamp(abs(shear)*200,0,110)
+ const j=min(79,floor(c)),i=min(109,floor(u)),k=j*111+i
+ const a=wallCurveAt(wallCurves[lo],k,c-j,u-i)
+ const b=wallCurveAt(wallCurves[lo+1],k,c-j,u-i)
+ return a+(b-a)*(idx-lo)
 }
 function softModel(){
  if(!primarySheet||divided||!appendix)return null

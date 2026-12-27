@@ -114,11 +114,19 @@ function network(type){
    let trunk=[[.39,1.06],[.401,.81],[.441,.62],[.43,.47],[.52,.33],[.63,.263],[.767,.164],[.82,.12],[.973,.022]]
    paint(trunk.map(([x,y],i)=>[x+.05*(1-i/11),y+.04*i/10]),17,'#0000ff',.93,.20)
    paint(trunk,16,'#ff0000',1,.24)
-   for(let i=0;i<7;i++){
-      let x=.432+.058*i,y=.43-i*.048
-      let dx=(i===0?-.16:-.018-.07*rng())
-      paint([[x,y],[x+dx*.67,y*.74],[x+dx,y*.44],[x+dx-.05,.0]],i?5.4:9,'#ff0000',.94)
-      fork(x,y,(-1.2-rng()*.6),.126,3,'#ff0000',2)
+   // Vary branch spacing, thickness and direction while keeping the trunk.
+   // Only the colored map actually drawn on the fold is used by veinAt().
+   const sprays=[[.43,.454,-.18,-.034,8.1],[.461,.393,-.115,-.021,5.23],
+     [.536,.315,-.061,-.044,6.5],[.571,.293,-.046,.042,3.14],
+     [.644,.252,.022,.033,5.71],[.717,.198,.019,-.031,2.49],[.805,.131,.051,.026,3.92]]
+   for(const [x,y,dx,w,r] of sprays){
+      const track=[[x,y],[x+dx*.29+.5*w,.816*y],[x+.82*dx+.31*w,.64*y],
+       [x+dx+.9*w,.41*y],[x+dx+.67*w,.266*y],[x+dx+.744*w+.009*rng(),-.006]]
+      paint(track,r,'#ff0000',.69+rng()*.29)
+      if(r>5)paint(track.map(([a,b],i)=>[a-.012-.004*sin(1.8*i),b+.004]),r*.74,'#1400dc',.588)
+      let [a,b]=track[2]
+      fork(a,b,-.37-2.29*rng(),.046+.11*rng(),1.71+.68*rng(),'#ff0000',2)
+      if(r>5)fork(x,y,-1.42-1.3*rng(),.12,2.68,'#1600ce',2)
    }
    paint([[.409,.68],[.3,.52],[.22,.38],[.17,.06]],9,'#0000ff',.95)
    paint([[.415,.64],[.33,.46],[.23,.23],[.192,.05]],8,'#ff0000')
@@ -395,6 +403,29 @@ function buildRig(parent,name,m,n,k,sample,ring=false,reverse=false){
      weight[z]=w;pinch[z]=f
    }
  }
+ // Smooth sub-grid peaks from irregular folds. Keep the junction and
+ // the section cut fixed. Use identical weights on rest and motion fields
+ // to avoid a change in the attachment correspondence during traction.
+ if(name==='meso'){
+   const stride=3*(k+1)
+   for(const src of [rest,delta]){
+     const cache=new Float32Array(src.length)
+     for(let pass=0;pass<4;pass++){
+       cache.set(src)
+       for(let i=0;i<=n;i++)for(let j=1;j<k;j++){
+          const b=i*stride+3*j,edge=1-S(0,.29,min(i/n,1-i/n))
+          const fac=(.088+.086*edge)*S(.011,.082,abs(j/k-splitV))
+          for(let c=b;c<b+3;c++){
+            const origin=cache[c]
+            const u=cache[i?c-stride:c]+cache[i<n?c+stride:c]-2*origin
+            const v=cache[c-3]+cache[c+3]-2*origin
+            src[c]=origin+fac*(u+v)
+          }
+       }
+     }
+   }
+   a.position.array.set(rest)
+ }
  mesh.userData.fast=true
  mainRig.push({mesh,rest,delta,weight,pinch})
  return mesh
@@ -437,8 +468,15 @@ function membrane(path,s,t,l,part){
  q.z+=.089*S(.44,.65,s)*bow
  const boundary=(1-S(0,.102,min(s,1-s)))
  q.x+=.121*boundary*bow*sin(t*15+wave*2)+.04*wave
- q.z-=boundary*(.168+.061*crease)
- q.z+=bow*.59*lobe
+ q.z-=boundary*(.232+.038*crease)
+ // Fat lobules flatten near the fixed attachment. A thin uneven edge
+ // continues the curved silhouette into the areolar bridge.
+ const slack=.47+.53*(1.-l)
+ let gather=noise(s*9.21+.37*t+8.61,t*6.69+.53*wave)
+ let tuck=sin((s*27.-t*9.2)+3.4*wave+2.18*crease)
+ q.x+=boundary*bow*(.029*tuck+.078*gather)+bow*slack*.063*gather
+ q.y+=bow*(.049*tuck+.083*gather)*slack
+ q.z+=bow*(.54*lobe+slack*(.081*gather+.024*tuck))
  q.y+=.12*sin(s*12.4+.2)*bow
  if(!part){
    // As the fold is tensioned it straightens across the loaded jaw span.
@@ -481,7 +519,9 @@ function membrane(path,s,t,l,part){
    }
    if(!left&&cut){q.x+=.093+.117*bell(s/.216);q.y-=.066+.096*bell(s/.26)}
  }
- q.s=s;q.t=t;q.u=.083+.68*s+.28*t;q.v=.036+.6*t-.21*s
+ q.s=s;q.t=t
+ q.u=.083+.68*s+.28*t+.024*gather+.011*wave
+ q.v=.036+.6*t-.21*s+.018*gather+.025*wave
  q.a=.64*wave+.45*crease;q.b=sat(.31-.56*lobe)
  q.ao=.83+.174*lobe+.094*wave-.25*S(.63,1,t)-.105*(1-S(0,.173,t))
  return q
@@ -511,6 +551,7 @@ function poseTissue(force=false){
       a[j+2]=rest[j+2]+lift*delta[j+2]-press*pinch[i]
    }
    if(model?.active||mesh.geometry.attributes.strainField)model?.deform(rig)
+   livingWall(rig)
    applyClosure(rig,squeeze)
    finishSurface(mesh)
    if(mesh===stump||mesh===appendix&&!cut)matchBase(mesh)

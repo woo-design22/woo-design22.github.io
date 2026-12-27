@@ -143,7 +143,9 @@ function contact(e){
  const h=hit(e)
  if(!h)return null
  const uv=paramAt(h)
- return {q:body.worldToLocal(h.point.clone()),uv,n:h.object.name,vessel:veinAt(h.object,uv)}
+ const q=body.worldToLocal(h.point.clone())
+ if(typeof revision!=='undefined'&&revision&&!freeMotion)rememberSurface(q,h)
+ return {q,uv,n:h.object.name,vessel:veinAt(h.object,uv)}
 }
 function resetMovement(){
  if(model)rebuildElastic()
@@ -170,7 +172,8 @@ function steerTissue(t,dt){
  if(Math.abs(desiredLift-lift)>.0002||abs(desiredSide-gripOffset)>.0002){
    lift=mix(lift,desiredLift,follow);gripOffset=mix(gripOffset,desiredSide,follow)
  }else {lift=desiredLift;gripOffset=desiredSide}
- if(!syncElastic(dt))poseTissue()
+ prepareWallMotion(t)
+ if(!syncElastic(dt))poseTissue(wallPoseDue)
  if(!holdBench()&&left.visible&&!removed){
    if(cut&&drag?.retrieve){
        let anchor=dynamic.localToWorld(grip.clone())

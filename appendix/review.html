@@ -2,14 +2,14 @@
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>검토 기록지 | 응급수술실</title>
-<link rel="icon" href="icon.svg"><link rel="stylesheet" href="notes.css?v=2.4.0"></head>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="notes.css?v=2.5.0"></head>
 <body>
 <header><div><a href="evidence.html" class="back">← 근거와 한계</a><a href="index.html" target="_blank" rel="noopener">게임을 새 탭에서 열기 ↗</a></div></header>
 <main>
-<div class="eyebrow">외부 검토용 초안　 /　 2.4</div>
+<div class="eyebrow">외부 검토용 초안　 /　 2.5</div>
 <h1>복강경 충수절제술 검토 기록지</h1>
 <p class="lead">모형과 실제 수술의 차이를 기록하는 빈 양식입니다. 문제가 있는 경우 증례, 단계, 시야 방향, 사용한 기구와 재현 방법을 적을 수 있습니다.</p>
-<aside><strong>검증 결과나 공인된 평가 도구가 아닙니다.</strong>사실성, 술기 연습의 타당성, 학습 전이는 각각 별도 평가가 필요합니다. 이 양식은 점수나 합격 여부를 계산하지 않습니다.</aside>
+<aside><strong>이 기록지는 외부 검토를 위해 만든 초안입니다.</strong>화면이 실제와 얼마나 닮았는지, 술기를 연습할 수 있는지, 연습한 내용이 실제 수술에 도움이 되는지는 따로 평가해야 합니다. 이 양식에서는 점수를 매기거나 합격 여부를 정하지 않습니다.</aside>
 <form id="review">
 <section>
 <h2>검토 조건</h2>
@@ -45,15 +45,15 @@
 <script>
 const topics=[
  ['증례와 의사결정','병력, 진찰, CT 판독과 수술 선택의 근거가 서로 맞는가?'],
- ['영상과 복강경 시야','빛 반사, 초점, 그림자, 시야 가장자리와 움직임에서 실제 영상과 다른 부분은 무엇인가?'],
+ ['영상과 복강경 시야','반사광과 초점은 어떻게 달라지는가? 시야가 가려지는 위치와 시간, 호흡에 따른 움직임은 실제 영상과 어떻게 다른가?'],
  ['해부 구조와 연결','말단회장, 맹장, 결장띠와 충수 기저부의 상대적 위치와 크기가 타당한가?'],
- ['간막과 혈관','혈관의 분포와 주변 지방, 박리면이 실제 조직을 오인하게 하는 곳이 있는가?'],
- ['기구 운동','기구 축과 관절의 정렬, 접근 방향과 가려짐에 어떤 차이가 있는가?'],
- ['견인과 이완','잡은 위치, 견인 방향과 속도를 바꿀 때 변형의 범위와 원상 복귀가 타당한가?'],
- ['압착과 절단','두 날의 위치, 물리는 조직, 압착을 푼 뒤와 절단 뒤의 변화에 문제가 있는가?'],
- ['천공과 출혈','벽 결손과 주변 오염, 출혈 양상 및 환자 감시 장치 반응이 일치하는가?'],
- ['검체와 종료','회수백 안의 검체, 두 절단 부위, 계수와 인계에서 누락된 부분은 무엇인가?'],
- ['수술 후 관리','감염원 제거 상태, 항생제 계획, 퇴원 판단과 재발열 평가가 증례에 부합하는가?']
+ ['간막과 혈관','혈관과 주변 지방의 위치, 조직이 분리되는 면을 잘못 짚을 만한 곳이 있는가?'],
+ ['기구 운동','기구 축과 관절의 정렬, 접근 방향은 실제와 얼마나 비슷한가? 기구가 시야를 가리는 정도는 어떠한가?'],
+ ['견인과 이완','잡은 위치, 견인 방향과 속도를 바꿀 때 변형의 범위와 원래 모양으로 돌아오는 속도가 실제와 비슷한가?'],
+ ['압착과 절단','봉합기를 닫을 때 어떤 조직이 함께 물리는가? 다시 열거나 절단했을 때 조직은 어떻게 달라지는가?'],
+ ['천공과 출혈','벽 결손과 주변 오염, 출혈 양상과 모니터 수치가 서로 맞는가?'],
+ ['검체 확인과 퇴실','회수백 안의 검체, 두 절단 부위, 계수와 인계에서 누락된 부분은 무엇인가?'],
+ ['수술 후 관리','감염원 제거 상태, 항생제 계획, 퇴원 판단, 다시 열이 났을 때의 대처가 증례에 맞는가?']
 ]
 const form=document.getElementById('review'),root=document.getElementById('items')
 for(const [i,[label,q]] of topics.entries()){
@@ -65,7 +65,7 @@ function count(){document.getElementById('recap').textContent='검토 상태를 
 count();form.onchange=count;form.onsubmit=e=>e.preventDefault()
 document.getElementById('save').onclick=()=>{
  const read=n=>form.elements.namedItem(n).value
- let row={build:'2.4',purpose:'가상 게임의 차이 기록용 초안',subject:read('subject'),input:read('entry'),context:read('context'),items:topics.map(([title,question],i)=>({title,question,observation:read('q'+i),comment:read('m'+i)})),issues:read('issues')}
+ let row={build:'2.5',purpose:'가상 게임의 차이 기록용 초안',subject:read('subject'),input:read('entry'),context:read('context'),items:topics.map(([title,question],i)=>({title,question,observation:read('q'+i),comment:read('m'+i)})),issues:read('issues')}
  let u=URL.createObjectURL(new Blob([JSON.stringify(row,null,2)],{type:'application/json;charset=utf-8'}))
  const el=document.createElement('a');el.download='복강경충수절제술_검토기록.json';el.href=u;el.click()
  setTimeout(()=>URL.revokeObjectURL(u),2000)

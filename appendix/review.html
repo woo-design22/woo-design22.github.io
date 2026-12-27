@@ -6,7 +6,7 @@
 <body>
 <header><div><a href="evidence.html" class="back">← 근거와 한계</a><a href="index.html" target="_blank" rel="noopener">게임을 새 탭에서 열기 ↗</a></div></header>
 <main>
-<div class="eyebrow">외부 검토용 초안　 /　 2.5</div>
+<div class="eyebrow">외부 검토용 초안　 /　 2.5.1</div>
 <h1>복강경 충수절제술 검토 기록지</h1>
 <p class="lead">모형과 실제 수술의 차이를 기록하는 빈 양식입니다. 문제가 있는 경우 증례, 단계, 시야 방향, 사용한 기구와 재현 방법을 적을 수 있습니다.</p>
 <aside><strong>이 기록지는 외부 검토를 위해 만든 초안입니다.</strong>화면이 실제와 얼마나 닮았는지, 술기를 연습할 수 있는지, 연습한 내용이 실제 수술에 도움이 되는지는 따로 평가해야 합니다. 이 양식에서는 점수를 매기거나 합격 여부를 정하지 않습니다.</aside>
@@ -65,7 +65,7 @@ function count(){document.getElementById('recap').textContent='검토 상태를 
 count();form.onchange=count;form.onsubmit=e=>e.preventDefault()
 document.getElementById('save').onclick=()=>{
  const read=n=>form.elements.namedItem(n).value
- let row={build:'2.5',purpose:'가상 게임의 차이 기록용 초안',subject:read('subject'),input:read('entry'),context:read('context'),items:topics.map(([title,question],i)=>({title,question,observation:read('q'+i),comment:read('m'+i)})),issues:read('issues')}
+ let row={build:'2.5.1',purpose:'가상 게임의 차이 기록용 초안',subject:read('subject'),input:read('entry'),context:read('context'),items:topics.map(([title,question],i)=>({title,question,observation:read('q'+i),comment:read('m'+i)})),issues:read('issues')}
  let u=URL.createObjectURL(new Blob([JSON.stringify(row,null,2)],{type:'application/json;charset=utf-8'}))
  const el=document.createElement('a');el.download='복강경충수절제술_검토기록.json';el.href=u;el.click()
  setTimeout(()=>URL.revokeObjectURL(u),2000)

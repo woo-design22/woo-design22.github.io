@@ -224,7 +224,8 @@ function cancel(){
  pendingTap=null
  if(!drag){hideAim();return}
  if(drag.bench){dropBench();return}
- if(drag.apron)dropApron(false)
+ // dropApron releases the pointer state via resetGrip. Nothing remains to cancel.
+ if(drag.apron){dropApron(false);rotate(0);return}
  if(drag.spread){opening=0;anteriorWall()}
  if(drag.retract){
    model?.release()

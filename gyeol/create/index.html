@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>내 캐릭터 3D 만들기 · GYEOL</title>
+<meta name="description" content="캐릭터 그림 한 장으로 입체를 만들고 360°로 돌려 보세요. GLB와 3D 프린팅용 STL·3MF 파일로 저장할 수 있습니다.">
+<meta property="og:title" content="내 캐릭터 3D 만들기 · GYEOL">
+<meta property="og:description" content="이미지를 고르면 이 기기에서 입체를 만들어요. 앞모습 한 장으로 시작하고 옆과 뒤는 더할 수 있습니다.">
+<meta property="og:image" content="https://woo-design22.github.io/gyeol/create/card.png">
+<meta name="theme-color" content="#143632">
+<link rel="canonical" href="https://woo-design22.github.io/gyeol/create/">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="studio.css">
+<script src="mask.js" defer></script>
+<script src="view.js" defer></script>
+<script src="studio.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" class="sprite">
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7M3 17l5-5 4 4 3-3 5 5M18 2v7m-3.5-3.5h7"/><circle cx="9" cy="8" r="1"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12l-5-5m5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1.5 7M4 4v6h6"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="M8 14C5 13 4 15 4 17s-2 3-2 3c5 2 10-1 8-5ZM8 14 18 3a1.8 1.8 0 1 1 3 3L10 16"/></symbol>
+<symbol id="i-secure" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+<symbol id="i-orbit" viewBox="0 0 24 24"><path d="M7 6c-7 2-7 10 5 10s12-8 5-10m-7 7 3 3-3 3m2-15v6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+<header>
+<a href="../../" class="brand" title="대문으로"><img src="mark.svg" alt=""><b>GYEOL</b><span>CHARACTER STUDIO</span></a>
+<nav><a href="../" id="original">타츠마키 보기</a><button id="openSave" class="dark" disabled><svg><use href="#i-save"/></svg>저장</button></nav>
+</header>
+<main>
+<section id="preview" aria-label="생성한 캐릭터 미리보기">
+ <div class="stage">
+  <div id="shadow"></div>
+  <canvas id="view" tabindex="0" aria-label="마우스나 손가락으로 회전하세요. 방향키로 시점을 바꾸고 두 손가락이나 휠로 확대할 수 있습니다."></canvas>
+  <div class="topline">
+   <div class="label"><i></i><span id="tag">예시 모델</span></div>
+   <div id="style" class="glass group" role="group" aria-label="표면 보기"><button data-style="0" aria-pressed="true"><i class="ball copper"></i>컬러</button><button data-style="1"><i class="ball pearl"></i>단색</button></div>
+  </div>
+  <div id="fallback" hidden><img alt="선택한 이미지"><span>이 브라우저에서는 원본만 표시됩니다. 입체 파일은 저장할 수 있습니다.</span></div>
+  <div id="activity" role="status"><span id="progressLabel">예시를 입체로 만드는 중</span><div id="progress"></div></div>
+  <div class="bottomline">
+   <div class="rotation"><svg><use href="#i-orbit"/></svg><span id="pose">드래그로 회전</span></div>
+   <div class="glass group"><button id="minus" aria-label="축소">−</button><button id="zoom" title="배율 초기화">100%</button><button id="plusZoom" aria-label="확대">+</button></div>
+  </div>
+ </div>
+ <div id="angles" class="group" role="group" aria-label="시점">
+  <button data-a="0">정면</button><button data-a="45">45°</button><button data-a="72">72°</button><button data-a="90">옆면</button><button data-a="180">뒷면</button>
+  <button id="home" title="시점 초기화" aria-label="시점 초기화"><svg><use href="#i-undo"/></svg></button>
+ </div>
+</section>
+<aside>
+ <section class="origin">
+  <div class="row"><h1>내 캐릭터 만들기</h1><button id="example" class="text">예시 보기</button></div>
+  <p class="desc">캐릭터 한 명이 정면을 보는 그림을 넣어 주세요.</p>
+  <button id="choose" class="green upload"><svg><use href="#i-image"/></svg><span>캐릭터 이미지 넣기</span></button>
+  <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/avif,image/bmp" hidden>
+  <p class="filetip">PNG · JPG · WebP <span>　드래그하거나 붙여넣어도 됩니다.</span></p>
+  <div class="row method"><b>생성 방식</b>
+   <div id="methods" class="switch group" role="group" aria-label="생성 방식"><button data-mode="detail" aria-pressed="true">정밀</button><button data-mode="quick">빠르게</button></div>
+  </div>
+  <p id="methodHint" class="caption">정밀 모드는 첫 사용 시 분석 도구를 약 46MB 받습니다.</p>
+  <div id="error" class="alert" role="alert" hidden></div>
+  <div id="warning" aria-live="polite" hidden></div>
+  <button id="retry" class="outline wide" hidden>정밀 분석 다시 시도</button>
+ </section>
+ <section>
+  <div class="row"><h2>원본 이미지</h2><button class="text" id="editFront"><svg><use href="#i-brush"/></svg>배경 편집</button></div>
+  <div class="sources">
+   <button data-src="front" aria-label="앞모습 불러오기"><span><img hidden alt=""><svg><use href="#i-plus"/></svg></span><b>앞모습</b></button>
+   <button data-src="side" aria-label="옆모습 추가"><span><img hidden alt=""><svg><use href="#i-plus"/></svg></span><b>옆모습</b></button>
+   <button data-src="back" aria-label="뒷모습 추가"><span><img hidden alt=""><svg><use href="#i-plus"/></svg></span><b>뒷모습</b></button>
+  </div>
+  <p class="caption" id="refHelp">옆과 뒤는 그림에 없는 부분을 추정합니다. 같은 자세의 다른 그림이 있으면 추가하세요.</p>
+ </section>
+ <section>
+  <div class="row"><h2>입체 조절</h2><button class="text" id="resetAll"><svg><use href="#i-undo"/></svg>초기화</button></div>
+  <div class="ranges">
+   <label>전체 두께<input type="range" id="depth" min="28" max="170" step="1" value="100"><output for="depth">100%</output></label>
+   <label>표면 굴곡<input type="range" id="detail" min="0" max="170" step="1" value="100"><output for="detail">100%</output></label>
+   <label>뒷면 볼륨<input type="range" id="backDepth" min="35" max="160" value="100"><output for="backDepth">100%</output></label>
+  </div>
+  <div class="row slot"><label class="check"><input type="checkbox" id="base" checked>받침대</label><label class="check"><input type="checkbox" id="heal" checked>가는 부분 연결</label></div>
+  <details id="facePanel">
+   <summary><span>얼굴 보정</span><em id="faceState">자동</em><svg><use href="#i-arrow"/></svg></summary>
+   <select id="faceMode" aria-label="얼굴 보정 방식"><option value="auto">자동 감지</option><option value="manual">사람 얼굴</option><option value="comic">만화 얼굴</option><option value="off">사용 안 함</option></select>
+   <div id="faceTweaks" class="ranges">
+    <div class="aim"><canvas id="faceAim" width="340" height="210" aria-label="눈 사이를 누르거나 아래 슬라이더를 사용하세요."></canvas></div>
+    <p>두 눈 사이를 누르면 가로선이 이동합니다. 아래쪽 점은 턱 끝에 맞춰 주세요.</p>
+    <label>눈 중심 좌우<input type="range" id="faceX" min="-88" max="88" step=".5" value="0"><output for="faceX">0</output></label>
+    <label>눈 중심 높이<input type="range" id="faceY" min="-88" max="88" step=".5" value="0"><output for="faceY">0</output></label>
+    <label>얼굴 폭<input type="range" id="faceW" min="12" max="240" value="100"><output for="faceW">100%</output></label>
+    <label>턱 길이<input type="range" id="faceH" min="12" max="240" value="100"><output for="faceH">100%</output></label>
+   </div>
+   <p class="caption">동물이나 사물에 사람의 이목구비가 생기면 ‘사용 안 함’을 고르세요.</p>
+  </details>
+ </section>
+ <section>
+  <div class="row"><h2>모델 크기</h2><output id="dims"></output></div>
+  <div class="row sizes">
+   <label>높이 <span><input id="height" type="number" min="30" max="500" step="1" value="150" inputmode="numeric">mm</span></label>
+   <label>세밀도 <select id="quality"><option value="200">가볍게</option><option value="304" selected>표준</option><option value="432">높게</option></select></label>
+  </div>
+  <button id="bottomSave" class="green wide" disabled><svg><use href="#i-cube"/></svg>3D 모델·출력 파일 저장</button>
+ </section>
+ <footer>
+  <p><svg><use href="#i-secure"/></svg>선택한 그림은 이 기기에서만 처리합니다.</p>
+  <p class="caption">앞모습이 또렷한 한 캐릭터에 잘 맞습니다. 떨어진 조각은 제외될 수 있습니다. 생성 결과는 화면에서 회전해 확인하세요.</p>
+  <div class="row"><button class="text" id="openProject">저장한 작업 열기</button><a href="lib/notices.txt" target="_blank" rel="noopener">모델 및 라이선스</a></div>
+  <input type="file" id="projectFile" accept=".gyeol" hidden>
+ </footer>
+</aside>
+</main>
+<div id="dropping" hidden>이미지를 놓으면 앞모습으로 사용합니다.</div>
+<dialog id="editor" aria-labelledby="editTitle">
+ <div class="row"><h2 id="editTitle">배경 편집</h2><button class="x" data-close aria-label="닫기"><svg><use href="#i-close"/></svg></button></div>
+ <div class="row chooseEdit"><button id="changeImage" class="outline"><svg><use href="#i-image"/></svg>그림 교체</button><button id="flip" class="outline">좌우 반전</button><button id="removeImage" class="text red">제거</button></div>
+ <p id="editHelp" class="caption">남겨 둘 부분은 원래 색으로 표시됩니다.</p>
+ <div class="editorArea"><canvas id="paint" aria-label="배경을 지우거나 복원할 부분을 칠하세요."></canvas></div>
+ <div class="row brush">
+  <div class="switch group" role="group" aria-label="편집 도구"><button data-brush="erase" aria-pressed="true">지우기</button><button data-brush="add">복원</button></div>
+  <label>붓 크기<input type="range" id="penWidth" min="2" max="78" value="22"></label>
+  <button id="undo" class="outline" aria-label="한 단계 취소"><svg><use href="#i-undo"/></svg></button>
+ </div>
+ <div class="row trim">
+  <select id="seg" aria-label="배경 분리 방식"><option value="current">현재 선택</option><option value="auto">자동 분리</option><option value="color">배경색 기준</option><option value="person">인물 기준</option><option value="depth">거리 기준</option><option value="alpha">투명 영역</option><option value="all">전체</option></select>
+  <label>더 지우기<input id="threshold" type="range" min="-90" max="90" value="0"></label>
+ </div>
+ <div class="row tail"><button class="text" id="clearPaint">원래대로</button><button id="applyPaint" class="green">입체에 적용</button></div>
+</dialog>
+<dialog id="save" aria-labelledby="saveTitle">
+ <div class="row"><h2 id="saveTitle">내 캐릭터 저장</h2><button class="x" data-close aria-label="닫기"><svg><use href="#i-close"/></svg></button></div>
+ <p id="checkInfo"></p>
+ <div class="downloads">
+  <button data-out="glb"><span><b>3D 모델</b><em>색상과 입체를 함께 저장</em></span><strong>GLB</strong></button>
+  <button data-out="3mf"><span><b>단색 3D 프린팅</b><em>크기 단위 포함</em></span><strong>3MF</strong></button>
+  <button data-out="stl"><span><b>범용 3D 프린팅</b><em>불러올 때 mm 선택</em></span><strong>STL</strong></button>
+  <button data-out="color"><span><b>컬러 3D 프린팅</b><em>정점 색상 지원 장비용</em></span><strong>3MF</strong></button>
+  <button data-out="png"><span><b>현재 모습</b><em>투명 배경 이미지</em></span><strong>PNG</strong></button>
+  <button data-out="project"><span><b>편집용 작업 파일</b><em>그림과 설정 포함 · 이곳에서 다시 열기</em></span><strong>GYEOL</strong></button>
+ </div>
+ <p id="saving" role="status"></p>
+ <p class="caption">출력 파일을 슬라이서에서 열고 가는 부분, 받침대와 지지대를 확인하세요. 구조를 계산한 모형으로 실물 출력은 별도입니다.</p>
+</dialog>
+</body>
+</html>

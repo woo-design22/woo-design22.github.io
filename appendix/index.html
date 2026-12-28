@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="game-build" content="lap-2.6.0">
+<meta name="game-build" content="lap-2.6.1">
 <meta name="theme-color" content="#080f15">
 <meta name="description" content="힌트를 따라 바로 수술하거나, 환자 기록을 보고 진단부터 직접 판단해 보세요. 실제 수련용으로 검증되지 않은 수술 게임입니다.">
-<title>응급수술실 | 복강경 충수절제술</title>
+<title>맹장수술 시뮬레이션</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="suite.webp">
 
-<link rel="stylesheet" href="screen.css?v=2.6.0">
+<link rel="stylesheet" href="screen.css?v=2.6.1">
 </head>
 <body class="intro launching">
 <svg id="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -39,10 +39,9 @@ function launchGame(quick){
 </script>
 <section id="launch" aria-labelledby="launchTitle">
  <div class="launchScene">
-  <div class="brand"><svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><circle cx="19" cy="19" r="15.5" stroke="currentColor" stroke-width="2.6" stroke-dasharray="19.6 4.75" stroke-dashoffset="-2.6"/><path fill="currentColor" stroke="none" d="M16.1 10h5.8v6.1H28v5.8h-6.1V28h-5.8v-6.1H10v-5.8h6.1Z"/></svg><b>응급수술실</b></div>
+  <div class="brand"><svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><circle cx="19" cy="19" r="15.5" stroke="currentColor" stroke-width="2.6" stroke-dasharray="19.6 4.75" stroke-dashoffset="-2.6"/><path fill="currentColor" stroke="none" d="M16.1 10h5.8v6.1H28v5.8h-6.1V28h-5.8v-6.1H10v-5.8h6.1Z"/></svg><b>복강경 충수절제술</b></div>
   <div class="launchMain">
-   <p class="launchType">복강경 충수절제술</p>
-   <h1 id="launchTitle">맹장 수술</h1>
+   <h1 id="launchTitle">맹장수술 시뮬레이션</h1>
    <div class="launchModes">
     <button id="quickMode" type="button" aria-labelledby="quickLabel" aria-describedby="quickDetails" onclick="launchGame(true)">
      <svg aria-hidden="true"><use href="#handsIcon"/></svg>
@@ -62,7 +61,7 @@ function launchGame(quick){
 <header>
  <div class="brand">
   <svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><circle cx="19" cy="19" r="15.5" stroke="currentColor" stroke-width="2.6" stroke-dasharray="19.6 4.75" stroke-dashoffset="-2.6"/><path fill="currentColor" stroke="none" d="M16.1 10h5.8v6.1H28v5.8h-6.1V28h-5.8v-6.1H10v-5.8h6.1Z"/></svg>
-  <b>응급수술실</b><span class="topic">복강경 충수절제술</span>
+  <b>맹장수술 시뮬레이션</b><span class="topic">복강경 충수절제술</span>
  </div>
  <div class="header-actions">
   <div id="timer" title="증례 경과 시간"><svg><use href="#clockIcon"/></svg><span id="clock">00:00</span></div>
@@ -197,6 +196,6 @@ window.addEventListener('error',e=>{
 </script>
 <script src="three.min.js?v=2.5.0"></script><script src="maps.js?v=2.5.0"></script><script src="serosa.js?v=2.5.0"></script><script src="optic.js?v=2.5.2"></script><script src="scene.js?v=2.5.0"></script>
 <script src="elastic.js?v=2.5.0"></script><script src="physiology.js?v=2.5.0"></script><script src="instruments.js?v=2.5.0"></script><script src="plane.js?v=2.5.0"></script><script src="kinematics.js?v=2.5.0"></script><script src="surgery-motion.js?v=2.5.0"></script><script src="theatre.js?v=2.5.0"></script>
-<script src="scope.js?v=2.5.2"></script><script src="tactile.js?v=2.5.0"></script><script src="practice.js?v=2.6.0"></script><script src="game.js?v=2.6.0"></script><script src="exposure.js?v=2.6.0"></script><script src="coach.js?v=2.6.0"></script><script src="input.js?v=2.6.0"></script>
+<script src="scope.js?v=2.5.2"></script><script src="tactile.js?v=2.5.0"></script><script src="practice.js?v=2.6.1"></script><script src="game.js?v=2.6.0"></script><script src="exposure.js?v=2.6.0"></script><script src="coach.js?v=2.6.0"></script><script src="input.js?v=2.6.0"></script>
 </body>
 </html>

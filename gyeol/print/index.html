@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>전율의 타츠마키 · 출력용 입체 | GYEOL</title>
+<meta name="description" content="150 mm 흉상을 돌려 보고 단색 3MF, STL 또는 컬러 3MF로 받으세요.">
+<link rel="canonical" href="https://woo-design22.github.io/gyeol/print/">
+<meta property="og:title" content="타츠마키 · 3D 프린팅">
+<meta property="og:description" content="150 mm 흉상을 돌려 보고 단색 3MF, STL 또는 컬러 3MF로 받으세요.">
+<meta property="og:url" content="https://woo-design22.github.io/gyeol/print/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://woo-design22.github.io/gyeol/print/preview.png">
+<link rel="icon" type="image/webp" href="../icon.webp">
+<style>
+:root{color-scheme:light;--forest:#0d5743;--text:#182721;--paper:#faf9f4;--edge:#d6d9d1}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--paper);font:15px/1.5 'Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+button,a{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{margin:0;border:0;background:none;padding:0}button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid #d39d53;outline-offset:3px}
+a{text-decoration:none}
+header{height:67px;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,3.6vw,70px)}
+.logo{display:flex;align-items:center;gap:13px}
+.logo b{font:700 25px Georgia,serif;letter-spacing:.045em;color:#114a3d}
+.logo span,small,.micro,.plate{font:600 10px/1.3 Arial,sans-serif;letter-spacing:.19em}
+.logo span{padding-left:15px;border-left:1px solid #a9b3ab;color:#4e6b61}
+header div+div{display:flex;gap:10px;align-items:center;color:#41534b;font-size:13px}
+.dot{border:1px solid #155a42;width:9px;height:9px;background:#22825f;border-radius:50%;display:inline-block;box-shadow:0 0 0 4px #e4eee8}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,28.5vw,490px);min-height:calc(100dvh - 67px)}
+.stage{position:sticky;top:0;align-self:start;overflow:hidden;background:radial-gradient(ellipse at 48% 40%,#395454,#23383b 53%,#122122 100%);height:calc(100dvh - 67px);min-height:520px;isolation:isolate;color:#fefff9;user-select:none}
+.stage:before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.11;background:linear-gradient(90deg,transparent 49.91%,#b8d1c6 50%,transparent 50.09%) 50% 50%/100% 100%;z-index:-2}
+#model{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-7px}
+#model:active{cursor:grabbing}
+.plate{position:absolute;top:25px;left:29px;color:#c5ddd3;pointer-events:none}
+#where{position:absolute;right:26px;top:22px;font-size:13px;font-variant-numeric:tabular-nums;color:#dfeee6;pointer-events:none}
+#shadow{position:absolute;background:radial-gradient(ellipse closest-side,#050e11ad,transparent);z-index:-1;left:50%;top:88%;width:62%;height:14%;transform:translate(-50%,-50%);pointer-events:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;pointer-events:none;font-size:15px;color:#daeee7}
+#loading[hidden],#fallback[hidden]{display:none}
+#fallback{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
+.tools,.modes{display:flex;align-items:center;gap:3px;border-radius:12px;padding:4px}
+.tools{position:absolute;right:20px;bottom:19px;color:white;background:rgba(13,28,30,.74);border:1px solid #ccede126}
+.tools button{border-radius:8px;font-size:18px;width:36px;height:32px}
+.tools .all{width:auto;flex:none;white-space:nowrap;padding:0 10px;font-size:12px;font-weight:600}
+.tools button:hover{background:#ffffff25}
+#zoom{font:500 12px/1.3 Arial;width:48px;text-align:center}
+.hint{position:absolute;left:26px;bottom:29px;font-size:12px;color:#c3d3cf;pointer-events:none}
+.panel{padding:clamp(23px,4vh,50px) clamp(22px,2.3vw,46px) 24px;align-self:center}
+.micro{color:#32715e;margin-bottom:9px}
+h1{font-size:clamp(22px,2vw,34px);font-weight:750;letter-spacing:-.056em;line-height:1.34;margin:0}
+.sub{margin:6px 0 19px;color:#586a60;font-size:14px}
+.modes{padding:4px;border:1px solid #dbded5;background:#efefe9}
+.modes button{display:flex;align-items:center;justify-content:center;gap:9px;flex:1;height:38px;border-radius:8px;color:#475249;font-size:14px;font-weight:650}
+.modes button[aria-pressed=true]{background:#fff;color:var(--forest);box-shadow:0 2px 5px #213a261b}
+.swatch{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 1px #23352b22;background:linear-gradient(140deg,#fffae9,#bfad97)}
+.swatch.green{background:linear-gradient(135deg,#249365,#06372a 50%,#ce9073 51% 72%,#24262b 72%)}
+.group{margin-top:22px}
+.label{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px;gap:4px;font-size:14px;font-weight:700;letter-spacing:-.015em}
+.label small{color:#567466;letter-spacing:.13em}
+.angles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.angles button{font-size:13px;height:35px;font-weight:550;border:1px solid var(--edge);border-radius:7px;background:#fff}
+.angles button[aria-pressed=true],.angles button:hover{background:#e3f1ea;border-color:#44816d;color:var(--forest)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:21px 0;padding:14px 0 13px;border-block:1px solid var(--edge)}
+.stats div{display:flex;flex-direction:column;align-items:center;gap:4px}
+.stats div+div{border-left:1px solid #e0e1d9}
+.stats span{font-size:12px;color:#6a766d}.stats b{font:600 clamp(16px,1.4vw,22px) Arial;letter-spacing:-.035em}
+.stats em{font:500 11px Arial;letter-spacing:.015em;margin-left:3px;color:#5f6a61}
+.files{display:grid;gap:7px}
+.files a{position:relative;display:grid;grid-template-columns:1fr auto auto;align-items:center;padding:12px 14px;gap:12px;font-weight:650;font-size:14px;line-height:1.36;background:#fff;border:1px solid #cfd8cf;border-radius:9px}
+.files a strong{font-weight:500;color:#63766c;font:500 11px Arial;white-space:nowrap}
+.files a:hover{background:#e8f3ec;border-color:#225e46}
+.files a[aria-current=true]{background:var(--forest);color:white;border-color:var(--forest)}
+.files a[aria-current=true]:hover{background:#093e30}
+.files a[aria-current=true] strong{color:#c9e6d7}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+p.note{color:#58675f;font-size:12px;line-height:1.75;margin:13px 0 3px}
+summary{font-weight:650;cursor:pointer;font-size:12px;color:#124d3b;line-height:1.6}
+details{margin-top:12px}
+details p{font-size:12px;line-height:1.72;margin:7px 0;color:#41534c}
+@media(min-width:851px) and (max-height:805px){header{height:54px}.stage{height:calc(100dvh - 54px)}main{min-height:calc(100dvh - 54px)}.panel{padding-top:18px;padding-bottom:14px}.micro{margin-bottom:5px}.group{margin-top:15px}.stats{margin:15px 0;padding:10px 0}.files a{padding:10px 13px}.sub{margin:4px 0 12px}}
+@media(max-width:850px){header{height:52px;padding:0 18px}.logo{gap:8px}.logo b{font-size:20px}.logo span{font-size:9px;padding-left:10px}.dot{width:7px;height:7px}header div+div{font-size:11px;gap:7px}main{display:block}.stage{position:relative;height:clamp(365px,64dvh,760px);min-height:0}.panel{max-width:600px;margin:auto;padding:22px 20px 28px}.plate{font-size:9px;top:16px;left:17px}#where{right:16px;top:13px;font-size:12px}.tools{right:14px;bottom:11px}.hint{left:16px;font-size:11px;bottom:23px}.sub{margin:3px 0 14px}.micro{font-size:9px}.stats b{font-size:20px}.group{margin-top:17px}}
+@media(max-width:515px){.stage{height:min(61dvh,126vw)}.tools{right:50%;width:max-content;transform:translateX(50%);bottom:9px;padding:2px}.tools button{height:30px}.hint{display:none}.plate{letter-spacing:.1em}.panel{padding:16px}.angles button{height:38px}.files a{gap:6px}.logo span{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+header a{display:inline-flex;align-items:center;color:var(--forest);font-weight:650;min-height:34px;text-decoration:none}
+header a:hover, .preview:hover{text-decoration:underline;text-underline-offset:4px}
+header .back{font-size:13px;gap:6px}
+header .back i{font:500 21px/1 Arial}
+header .jump{font-size:13px;border-radius:7px;background:var(--forest);color:white;padding:0 12px}
+header nav{display:flex;align-items:center;gap:20px}
+.preview{font-size:12px;color:var(--forest);display:inline-block;font-weight:600;text-decoration:none;padding:8px 0 0}
+.files a#kit{background:#eff5ef;border-color:#bed6ca;color:#0e503c}
+.files a#kit:hover{background:#e1efe6}
+#files{scroll-margin-top:18px}
+#loading{background:#11292860;color:#fff;text-shadow:0 1px 6px #122928}
+@media(max-width:525px){header nav{gap:12px}header .back,header .jump{font-size:12px}header .jump{padding:0 10px}}
+@media(max-width:355px){header{padding-inline:12px}header nav{gap:8px}.logo b{font-size:17px}header .jump{padding:0 7px}}
+</style></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol></svg>
+<header><a class="logo" href="../../" aria-label="대문으로"><b>GYEOL</b><span>PRINT STUDIO</span></a><nav><a class="back" href="../"><i aria-hidden="true">←</i>3D 작업실</a><a class="jump" href="#files">파일 받기</a></nav></header>
+<main>
+<section class="stage" aria-label="출력용 흉상">
+<div id="shadow" aria-hidden="true"></div>
+<canvas id="model" tabindex="0" aria-label="마우스나 손가락으로 회전하고 두 손가락으로 확대하세요. 방향키와 더하기, 빼기 키로도 조작할 수 있습니다."></canvas>
+<img id="fallback" alt="출력용 흉상 미리보기" hidden>
+<div class="plate">TATSUMAKI　/　150 MM</div><div id="where"></div>
+<div id="loading" role="status">입체를 불러오는 중입니다.</div>
+<div class="hint">드래그로 회전 · 휠로 확대</div>
+<nav class="tools" aria-label="확대 및 초기화"><button id="less" aria-label="축소">−</button><span id="zoom">100%</span><button id="more" aria-label="확대">+</button><button id="reset" class="all">전체 보기</button></nav>
+</section>
+<aside class="panel">
+<div class="micro">SCULPTURE　 /　 01</div>
+<h1>전율의 타츠마키</h1>
+<p class="sub">실사풍 흉상 · 일체형</p>
+<div class="modes" role="group" aria-label="표면"><button id="stone" aria-pressed="true"><i class="swatch"></i>단색</button><button id="paint" aria-pressed="false"><i class="swatch green"></i>컬러</button></div>
+<div class="group">
+<div class="label">시점<small>VIEW</small></div>
+<div class="angles"><button data-a="0">정면</button><button data-a="72">좌 72°</button><button data-a="-72">우 72°</button><button data-a="180">뒷면</button><button data-a="0" data-e="-90">바닥</button><button id="face">얼굴 확대</button></div>
+</div>
+<div class="stats"><div><span>가로</span><b>121.1<em>mm</em></b></div><div><span>앞뒤</span><b>112.5<em>mm</em></b></div><div><span>높이</span><b>150<em>mm</em></b></div></div>
+<div class="label" id="files">출력 파일 저장<small>DOWNLOAD</small></div>
+<div class="files">
+<a href="https://github.com/woo-design22/woo-design22.github.io/releases/download/gyeol-150mm-v1/Tatsumaki-150mm-Print.zip" download id="kit"><span>전체 묶음 ZIP</span><strong>179.7 MB</strong><svg><use href="#arrow"/></svg></a>
+<a href="https://github.com/woo-design22/woo-design22.github.io/releases/download/gyeol-150mm-v1/Tatsumaki-150mm.3mf" download id="plain" aria-current="true"><span>단색 3MF</span><strong>26.6 MB</strong><svg><use href="#arrow"/></svg></a>
+<a href="https://github.com/woo-design22/woo-design22.github.io/releases/download/gyeol-150mm-v1/Tatsumaki-150mm.stl" download id="stl"><span>단색 STL</span><strong>67.6 MB</strong><svg><use href="#arrow"/></svg></a>
+<a href="https://github.com/woo-design22/woo-design22.github.io/releases/download/gyeol-150mm-v1/Tatsumaki-Color-150mm.3mf" download id="color"><span>컬러 3MF</span><strong>36.9 MB</strong><svg><use href="#arrow"/></svg></a>
+</div>
+<a href="preview.png" class="preview" target="_blank" rel="noopener">앞·옆·뒷모습 한눈에 보기 ↗</a>
+<p class="note">ZIP에는 세 출력 파일과 오프라인 작업실이 들어 있습니다. 일반 단색 출력에는 3MF 한 개만 받으세요.</p>
+<p class="note">바닥을 아래로 두고 머리카락과 턱, 옷깃 아래의 지지대를 확인하세요. 컬러 3MF는 색상 정보를 읽을 수 있는 출력 환경이 필요합니다.</p>
+<details><summary>파일 검사 결과</summary><p>세 파일 모두 같은 입체를 씁니다. 삼각형 1,351,208개가 한 덩어리로 이어지며 열린 모서리와 교차하는 면은 없습니다. 0.2mm 간격으로 자른 750개 단면을 확인했습니다. 실물 출력은 진행하지 않았습니다. 프린터에 맞게 슬라이서 설정을 확인하세요.</p></details>
+</aside>
+</main>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s), canvas=$('#model'),desk=$('.stage'), ready=$('#loading');
+let A=32,B=5,K=1,portrait=false,colored=false,draw,queued=false;
+const rad=Math.PI/180,limit=(a,b,x)=>Math.min(b,Math.max(a,x)),angle=x=>((x+180)%360+360)%360-180;
+function sync(){
+ const yaw=Math.round(angle(A)),el=Math.round(B);
+ $('#where').textContent=(Math.abs(el)===90?(el<0?'바닥':'정수리'):Math.abs(yaw)===180?'뒷면':yaw===0?'정면':(yaw>0?'좌 ':'우 ')+Math.abs(yaw)+'°')+(el&&Math.abs(el)<90?'  ·  '+(el<0?'아래 ':'위 ')+Math.abs(el)+'°':'');
+ $('#zoom').textContent=Math.round(K*100)+'%';
+ document.querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',String(!portrait&&Math.round(angle(A-Number(b.dataset.a)))===0&&Math.round(B)===(+b.dataset.e||0))));
+ $('#face').setAttribute('aria-pressed',String(portrait));
+ $('#face').textContent=portrait?'전체 보기':'얼굴 확대';
+ $('#stone').setAttribute('aria-pressed',String(!colored));$('#paint').setAttribute('aria-pressed',String(colored));
+ $('#plain').setAttribute('aria-current',String(!colored));$('#color').setAttribute('aria-current',String(colored));
+ if(!queued&&draw){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
+}
+const setZ=z=>{K=limit(.56,3.5,z);sync()};
+function home(){A=32;B=5;portrait=false;K=1;sync()}
+$('#reset').onclick=home;
+$('#stone').onclick=()=>{colored=false;sync()};
+$('#paint').onclick=()=>{colored=true;sync()};
+$('#face').onclick=()=>{portrait=!portrait;K=portrait?1.95:1;if(portrait&&Math.abs(B)>50)B=0;sync()};
+$('#less').onclick=()=>setZ(K/1.2);$('#more').onclick=()=>setZ(K*1.2);
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{A=+b.dataset.a;B=+b.dataset.e||0;if(B===-90||A===180){K=1;portrait=false}sync()});
+const points=new Map();
+let span=0;
+function distance(){const [p,q]=points.values();return p&&q?Math.hypot(p.x-q.x,p.y-q.y):0}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});span=distance()};
+canvas.onpointermove=e=>{
+ let prev=points.get(e.pointerId);if(!prev)return;
+ points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(points.size===1){A=angle(A-(e.clientX-prev.x)*.46);B=limit(-90,90,B+(e.clientY-prev.y)*.36);sync()}
+ else{let d=distance();if(span>1)setZ(K*d/span);span=d}
+};
+canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{points.delete(e.pointerId);span=distance()};
+canvas.onwheel=e=>{e.preventDefault();setZ(K*Math.exp(-limit(-125,125,e.deltaY)*.00165))};
+canvas.ondblclick=home;
+canvas.onkeydown=e=>{if(e.key==='Home')home();else if(['=','+','-'].includes(e.key))setZ(e.key==='-'?K/1.17:K*1.17);else if(e.key.startsWith('Arrow')){A=angle(A+(e.key==='ArrowLeft'?5:e.key==='ArrowRight'?-5:0));B=limit(-90,90,B+(e.key==='ArrowUp'?5:e.key==='ArrowDown'?-5:0));sync()}else return;e.preventDefault()};
+async function init(){
+ let gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+ if(!gl)throw Error('WebGL');
+ function shader(type,lines){
+  let sh=gl.createShader(type);gl.shaderSource(sh,lines);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh
+ }
+ const vs=shader(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ layout(location=0) in vec3 xyz;
+ layout(location=1) in vec4 normal;
+ layout(location=2) in vec4 tint;
+ uniform mat3 view;uniform vec2 halfSize;uniform vec3 aim;
+ out vec3 N;out vec4 base;
+ void main(){
+  vec3 p=view*(xyz-aim);
+  gl_Position=vec4(p.xy/halfSize,-p.z/192.,1.);
+  N=view*normal.xyz;
+  base=tint;
+ }`);
+ const fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ in vec3 N;in vec4 base;
+ uniform bool paint;
+ out vec4 fg;
+ void main(){
+  vec3 n=normalize(N);
+  vec3 d=normalize(vec3(-.53,.81,.67));
+  vec3 edge=normalize(vec3(.59,.66,-.71));
+  float sky=clamp(base.w,0.,1.);
+  float ambient=.30+.70*pow(sky,.76);
+  float key=smoothstep(-.34,1.,dot(n,d));
+  float bounce=max(dot(n,normalize(vec3(.77,.22,.34))),0.);
+  float rim=pow(max(dot(n,edge),0.),1.5);
+  float sheen=pow(max(dot(n,normalize(d+vec3(0.,0.,1.))),0.),32.);
+  float grazing=pow(1.-clamp(n.z,.0,1.),3.);
+  vec3 clay=vec3(1.,.931,.837)*(.535+.44*key+.061*bounce)*ambient;
+  clay+=vec3(.85,.96,1.)*(rim*.41+.096*sheen+.055*grazing)*sky;
+  vec3 ink=base.rgb*(.82+.22*key+.052*bounce)*(.675+.338*pow(sky,.69));
+  ink+=vec3(.83,.93,1.)*(rim*.245+.045*sheen+.041*grazing)*sky;
+  fg=vec4(paint?ink:clay,1.);
+ }`);
+ const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+ const res=await fetch('bust-c08066b493.bin',{credentials:'omit'});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const src=new Uint8Array(await res.arrayBuffer());
+ if(src.length!==18578225)throw Error('Incomplete model');
+ const bytes=await new Response(new Blob([src]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),[nv,nf]=new Uint32Array(bytes,0,2);
+ if(nf!==1351208||bytes.byteLength!==8+nv*24+nf*12)throw Error('Incomplete surface');
+ gl.useProgram(prog);
+ function attr(i,data,count,type,norm){
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,count,type,norm,0,0)
+ }
+ attr(0,new Float32Array(bytes,8,nv*3),3,gl.FLOAT,false);
+ attr(1,new Int16Array(bytes,8+nv*12,nv*4),4,gl.SHORT,true);
+ attr(2,new Uint8Array(bytes,8+nv*20,nv*4),4,gl.UNSIGNED_BYTE,true);
+ const idx=new Uint32Array(bytes,8+nv*24,nf*3);
+ let j=0;
+ for(let i=0;i<idx.length;i++){j=(j+idx[i])>>>0;idx[i]=j;if(j>=nv)throw Error('Broken surface')}
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
+ gl.clearColor(0,0,0,0);
+ const loc=s=>gl.getUniformLocation(prog,s);
+ draw=()=>{
+  const rect=desk.getBoundingClientRect(),w=rect.width,h=rect.height;
+  if(!w||!h)return;
+  const dpr=Math.min(window.devicePixelRatio||1,2,2200/Math.max(w,h));
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+  const a=A*rad,b=B*rad,c=Math.cos(a),s=Math.sin(a),j=Math.cos(b),k=Math.sin(b);
+  const half=Math.max(w<516?102:88,74*h/w)/K;
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix3fv(loc('view'),false,new Float32Array([c,-s*k,s*j,s,c*k,-c*j,0,j,k]));
+  gl.uniform3fv(loc('aim'),portrait?[1.8,-29,91]:[0,0,76.7]);
+  gl.uniform2f(loc('halfSize'),half*w/h,half);
+  gl.uniform1i(loc('paint'),colored?1:0);gl.drawElements(gl.TRIANGLES,nf*3,gl.UNSIGNED_INT,0);
+  const shadow=$('#shadow');
+  shadow.style.width=(146*h/(2*half))+'px';shadow.style.top=(50+76.7*j*50/half)+'%';
+  shadow.style.opacity=portrait||B<0?'0':String(limit(0,1,1.-B/37));
+  window.surfaceReady=true
+ };
+ sync();ready.hidden=true;
+ new ResizeObserver(sync).observe(desk);
+}
+init().catch(e=>{
+ console.warn(e.message);window.previewError=e.message;
+ const im=$('#fallback');im.src='fallback.png';im.hidden=false;
+ ready.hidden=true;$('.tools').hidden=true;$('.tools').style.display='none';$('.hint').textContent='이 기기에서는 정지 화면으로 보입니다.';
+ $('.angles').parentElement.hidden=true;$('.modes').style.display='none';
+});
+</script>
+</body></html>

@@ -72,7 +72,8 @@ const fail=(s,bad=false)=>{
  label.textContent='게임 시작';notice(s);pin.focus({preventScroll:true});
 };
 const unseal=(key,name,data)=>crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12),additionalData:encoder.encode('porepop:'+name)},key,data.subarray(12));
-pin.addEventListener('input',()=>{pin.value=pin.value.replace(/[^0-9]/g,'');pin.removeAttribute('aria-invalid');notice('')});
+let typedHere=false;
+pin.addEventListener('input',e=>{if(e.isTrusted&&document.activeElement===pin)typedHere=true;pin.value=pin.value.replace(/[^0-9]/g,'');pin.removeAttribute('aria-invalid');notice('')});
 form.addEventListener('submit',async e=>{
  e.preventDefault();
  if(busy)return;
@@ -116,7 +117,11 @@ window.addEventListener('message',e=>{
    frame.contentWindow.postMessage('porepop-shown',location.origin);
  }else if(e.data==='porepop-error')fail('인터넷 연결과 브라우저의 그래픽 가속 설정을 확인해 주세요.');
 });
-window.addEventListener('pageshow',e=>{pin.value='';if(e.persisted)location.reload()});
+// The logo may finish loading after the user starts typing.
+window.addEventListener('pageshow',e=>{
+ if(e.persisted||!typedHere)pin.value='';
+ if(e.persisted)location.reload();
+});
 if(matchMedia('(hover:hover)').matches)pin.focus({preventScroll:true});
 })();
 </script>
